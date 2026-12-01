@@ -28,6 +28,8 @@ add_executable(robot
     robot/eyes.c
 )
 target_link_libraries(robot PRIVATE pico_stdlib hardware_spi)
+pico_enable_stdio_usb(robot 1)
+pico_enable_stdio_uart(robot 0)
 pico_add_extra_outputs(robot)
 
 add_executable(oled_check EXCLUDE_FROM_ALL
