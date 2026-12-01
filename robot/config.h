@@ -18,4 +18,14 @@
 #define DISTANCE_PIN_SCL 3
 #define DISTANCE_I2C_ADDRESS 0x29
 
+// BNO085 IMU (Adafruit 9-DOF breakout) in I2C mode, on its own bus because the
+// BNO08x bends some I2C timing rules and is best kept away from other devices.
+#define IMU_I2C i2c0
+#define IMU_I2C_HZ 400000u
+#define IMU_PIN_SDA 4
+#define IMU_PIN_SCL 5
+#define IMU_PIN_INT 6   // Active low "data ready". Set to -1 if not wired.
+#define IMU_PIN_RST 7   // Active low reset. Set to -1 if not wired.
+#define IMU_I2C_ADDRESS 0x4A  // 0x4B if the breakout's DI pin is pulled high.
+
 #endif

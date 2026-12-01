@@ -56,3 +56,36 @@ Hold a hand in front of the sensor and move it; the reading should follow within
 
 - If the scan finds nothing, check power and that SDA and SCL aren't swapped.
 - If the scan finds 0x29 but the model ID isn't 0xEE, the board may carry a VL53L1X, which this driver doesn't support. The check says so when it detects one.
+
+# IMU wiring
+
+The Adafruit BNO085 breakout runs in its default **I2C** mode at address **0x4A**, on its own bus (I2C0). Leave P0, P1 and DI unconnected so the board stays in I2C mode at that address.
+
+| Sensor label | Pico signal | Physical header pin |
+| --- | --- | ---: |
+| VIN | 3V3(OUT) | 36 |
+| GND | GND | 8 or 38 |
+| SDA | GP4 (I2C0 SDA) | 6 |
+| SCL | GP5 (I2C0 SCL) | 7 |
+| INT | GP6 | 9 |
+| RST | GP7 | 10 |
+| P0, P1, DI, CS, BT, 3Vo | Not connected | — |
+
+INT and RST are optional but recommended: RST lets the Pico reset a stuck sensor, and INT tells it when data is waiting. If you leave either unwired, set `IMU_PIN_INT` or `IMU_PIN_RST` to `-1` in `robot/config.h`.
+
+## Sensor check
+
+Run **Tasks: Run Task → Flash IMU Check (imu_check)**, then open the Pico's COM port in a serial monitor. The check resets the sensor, prints its firmware parts, and then prints orientation, gyro and accelerometer readings 10 times a second:
+
+```
+Init: ok
+  Part 10004148: version 3.2.13 build 6
+Reports enabled at 100 Hz
+
+roll    0.41  pitch   -1.20  yaw   12.30 deg | gyro   0.00   0.01  -0.00 rad/s | accel  -0.20   0.07   9.79 m/s^2 | 100/100/100 Hz
+```
+
+Lying flat, accel Z should read about 9.8 m/s² and roll and pitch near 0. Tilt the board and roll (about X) or pitch (about Y) should follow; the X and Y axes are printed on the breakout.
+
+- If init says "no response at I2C address", check power and that SDA and SCL aren't swapped. The check scans the bus and prints what it finds.
+- If it prints "No reports for 1 s", check the INT wire, or set `IMU_PIN_INT` to `-1`.
