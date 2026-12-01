@@ -26,3 +26,33 @@ If both displays stay dark, unplug USB and disconnect the OLED. Put the bare Pic
 Flash `build/robot.uf2` again to restore the eye animation.
 
 [Waveshare Pico wiring](https://www.waveshare.com/wiki/2.42inch_OLED_Module#Working_with_Pico) Â· [Raspberry Pi Pico 2 pinout](https://pip-assets.raspberrypi.com/categories/1005-raspberry-pi-pico-2/documents/RP-008301-DS-1-Pico-2-Pinout.pdf)
+
+# Distance sensor wiring
+
+The VL53L0X time-of-flight breakout uses I2C1 at address 0x29.
+
+| Sensor label | Pico 2 signal | Physical header pin |
+| --- | --- | ---: |
+| VIN | 3V3(OUT) | 36 |
+| GND | GND | 3 or 38 |
+| SDA | GP2 (I2C1 SDA) | 4 |
+| SCL | GP3 (I2C1 SCL) | 5 |
+| XSHUT | Not connected | — |
+| GPIO1 | Not connected | — |
+
+## Sensor check
+
+Build the check with `cmake --build build --target distance_check` and copy `build/distance_check.uf2` to the Pico in BOOTSEL mode. Open the Pico's COM port in a serial monitor (any baud rate). The check waits for the monitor to connect, then prints an I2C scan, the model ID, and a distance reading about every 130 ms:
+
+```
+I2C scan on GP2 (SDA) / GP3 (SCL): 0x29
+Model ID 0xEE (expect 0xEE), revision 0x10
+Init: ok
+
+  152 mm  (status 11, 33 ms)
+```
+
+Hold a hand in front of the sensor and move it; the reading should follow within a few millimetres. With nothing within about 1.2 m, the check prints `out of range`.
+
+- If the scan finds nothing, check power and that SDA and SCL aren't swapped.
+- If the scan finds 0x29 but the model ID isn't 0xEE, the board may carry a VL53L1X, which this driver doesn't support. The check says so when it detects one.

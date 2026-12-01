@@ -15,7 +15,7 @@ if (EXISTS "${picoVscode}")
 endif()
 # ====================================================================================
 
-set(PICO_BOARD pico2 CACHE STRING "Target Pico board")
+set(PICO_BOARD pico_w CACHE STRING "Board type")
 include(pico_sdk_import.cmake)
 
 project(robot C CXX ASM)
@@ -42,3 +42,12 @@ endif()
 pico_enable_stdio_usb(oled_check 1)
 pico_enable_stdio_uart(oled_check 0)
 pico_add_extra_outputs(oled_check)
+
+add_executable(distance_check EXCLUDE_FROM_ALL
+    robot/distance_check.c
+    robot/distance.c
+)
+target_link_libraries(distance_check PRIVATE pico_stdlib hardware_i2c)
+pico_enable_stdio_usb(distance_check 1)
+pico_enable_stdio_uart(distance_check 0)
+pico_add_extra_outputs(distance_check)
