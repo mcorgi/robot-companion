@@ -1,0 +1,44 @@
+cmake_minimum_required(VERSION 3.13)
+
+# == DO NOT EDIT THE FOLLOWING LINES for the Raspberry Pi Pico VS Code Extension to work ==
+if(WIN32)
+    set(USERHOME "$ENV{USERPROFILE}")
+else()
+    set(USERHOME "$ENV{HOME}")
+endif()
+set(sdkVersion 2.3.1)
+set(toolchainVersion 15_2_Rel1)
+set(picotoolVersion 2.3.1)
+set(picoVscode "${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake")
+if (EXISTS "${picoVscode}")
+    include("${picoVscode}")
+endif()
+# ====================================================================================
+
+set(PICO_BOARD pico2 CACHE STRING "Target Pico board")
+include(pico_sdk_import.cmake)
+
+project(robot C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+
+add_executable(robot
+    robot/main.c
+    robot/display.c
+    robot/eyes.c
+)
+target_link_libraries(robot PRIVATE pico_stdlib hardware_spi)
+pico_add_extra_outputs(robot)
+
+add_executable(oled_check EXCLUDE_FROM_ALL
+    robot/oled_check.c
+    robot/display.c
+)
+target_compile_definitions(oled_check PRIVATE OLED_DIAGNOSTIC OLED_SPI_HZ=1000000u)
+target_link_libraries(oled_check PRIVATE pico_stdlib hardware_spi)
+if(PICO_CYW43_SUPPORTED)
+    target_link_libraries(oled_check PRIVATE pico_cyw43_arch_none)
+endif()
+pico_enable_stdio_usb(oled_check 1)
+pico_enable_stdio_uart(oled_check 0)
+pico_add_extra_outputs(oled_check)
