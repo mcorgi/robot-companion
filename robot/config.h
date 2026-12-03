@@ -25,15 +25,18 @@
 #define DISTANCE_PIN_SCL 3
 #define DISTANCE_I2C_ADDRESS 0x29
 
-// BNO085 IMU (Adafruit 9-DOF breakout) in I2C mode, on its own bus because the
-// BNO08x bends some I2C timing rules and is best kept away from other devices.
-#define IMU_I2C i2c0
-#define IMU_I2C_HZ 400000u
-#define IMU_PIN_SDA 4
-#define IMU_PIN_SCL 5
-#define IMU_PIN_INT 6   // Active low "data ready". Set to -1 if not wired.
-#define IMU_PIN_RST 7   // Active low reset. Set to -1 if not wired.
-#define IMU_I2C_ADDRESS 0x4A  // 0x4B if the breakout's DI pin is pulled high.
+// BNO085 IMU (Adafruit 9-DOF breakout) in SPI mode on its own bus, so a
+// packet read takes well under 0.1 ms of the 5 ms balance tick. Breakout P1 is
+// tied to 3V3; P0 is WAKE below. INT, RST and WAKE are all required.
+#define IMU_SPI spi0
+#define IMU_SPI_HZ 3000000u  // BNO08x maximum.
+#define IMU_PIN_MISO 4  // Breakout SDA
+#define IMU_PIN_CS 5    // Breakout CS
+#define IMU_PIN_SCK 6   // Breakout SCL
+#define IMU_PIN_MOSI 7  // Breakout DI
+#define IMU_PIN_INT 20  // Active low: sensor has data or is ready for a write.
+#define IMU_PIN_RST 21  // Active low reset.
+#define IMU_PIN_WAKE 22 // Breakout P0: PS0 strap at reset, then active low wake.
 
 // Positive wheel counts and positive motor duty mean chassis-forward.
 #define LEFT_ENCODER_SIGN 1

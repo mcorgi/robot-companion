@@ -19,14 +19,11 @@ bool estimator_start(void)
 
 bool estimator_poll(attitude_t *a)
 {
-    // Read every packet waiting (orientation and gyro can arrive separately),
-    // within half a control period so a slow bus cannot stall the loop.
+    // Read every packet waiting (orientation and gyro can arrive separately).
+    // Each read is a short SPI transfer and never waits for the sensor.
     imu_data_t data = {0};
-    const absolute_time_t deadline = make_timeout_time_us(CONTROL_PERIOD_US / 2);
     for (int i = 0; i < MAX_PACKETS_PER_TICK; ++i) {
-        const int64_t left = absolute_time_diff_us(get_absolute_time(), deadline);
-        if (left <= 0) break;
-        const int result = imu_poll_for(&data, (uint32_t)left);
+        const int result = imu_poll(&data);
         if (imu_was_reset() || result < 0) {
             a->valid = false;
             return false;

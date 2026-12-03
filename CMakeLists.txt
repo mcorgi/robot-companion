@@ -102,7 +102,7 @@ add_executable(imu_check EXCLUDE_FROM_ALL
     robot/imu_check.c
     robot/imu.c
 )
-target_link_libraries(imu_check PRIVATE pico_stdlib hardware_i2c)
+target_link_libraries(imu_check PRIVATE pico_stdlib hardware_spi)
 pico_enable_stdio_usb(imu_check 1)
 pico_enable_stdio_uart(imu_check 0)
 pico_add_extra_outputs(imu_check)

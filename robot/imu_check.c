@@ -27,7 +27,7 @@ int main(void)
     while (!stdio_usb_connected()) sleep_ms(50);
     for (;;) {
         if (!start_reports()) {
-            puts("Check I2C wiring and report setup. Retrying.");
+            puts("Check SPI wiring, P1 to 3V3, and INT/RST/WAKE. Retrying.");
             sleep_ms(2000);
             continue;
         }
@@ -40,7 +40,7 @@ int main(void)
             uint32_t now = time_us_32();
             if (result > 0) last_report = now;
             if (now - last_report >= 1000000) {
-                puts("No reports for 1 s. Check INT wiring.");
+                puts("No reports for 1 s. Check INT and MISO wiring.");
                 break;
             }
             if (now - last_print >= 100000 && data.updated) {

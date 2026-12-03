@@ -18,10 +18,10 @@ Wire with all power disconnected. Check each supply with a multimeter before plu
 | GP1      | 2    | Left encoder B (green)                  |
 | GP2      | 4    | VL53L0X SDA (I2C1)                      |
 | GP3      | 5    | VL53L0X SCL (I2C1)                      |
-| GP4      | 6    | BNO085 SDA (I2C0)                       |
-| GP5      | 7    | BNO085 SCL (I2C0)                       |
-| GP6      | 9    | BNO085 INT                              |
-| GP7      | 10   | BNO085 RST                              |
+| GP4      | 6    | BNO085 SDA, used as MISO (SPI0 RX)      |
+| GP5      | 7    | BNO085 CS                               |
+| GP6      | 9    | BNO085 SCL, used as SCK (SPI0 SCK)      |
+| GP7      | 10   | BNO085 DI, used as MOSI (SPI0 TX)       |
 | GP8      | 11   | Right encoder A (yellow)                |
 | GP9      | 12   | Right encoder B (green)                 |
 | GP10     | 14   | OLED CLK (SPI1 SCK)                     |
@@ -33,6 +33,9 @@ Wire with all power disconnected. Check each supply with a multimeter before plu
 | GP17     | 22   | L298N IN2 (left motor)                  |
 | GP18     | 24   | L298N IN3 (right motor)                 |
 | GP19     | 25   | L298N IN4 (right motor)                 |
+| GP20     | 26   | BNO085 INT                              |
+| GP21     | 27   | BNO085 RST                              |
+| GP22     | 29   | BNO085 P0 (WAKE)                        |
 | 3V3(OUT) | 36   | 3.3 V to all sensors, OLED and encoders |
 | VSYS     | 39   | 5 V from the buck, via Schottky diode   |
 | GND      | 38   | Common ground (any GND pin)             |
@@ -92,18 +95,25 @@ Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V to
 
 ### BNO085 IMU (Adafruit breakout)
 
-| Breakout                | Pico W                         |
-| ----------------------- | ------------------------------ |
-| VIN                     | 3V3(OUT), pin 36               |
-| GND                     | GND                            |
-| SDA                     | GP4 (pin 6)                    |
-| SCL                     | GP5 (pin 7)                    |
-| INT                     | GP6 (pin 9)                    |
-| RST                     | GP7 (pin 10)                   |
-| P0, P1, DI, CS, BT, 3Vo | Not connected (I2C mode, 0x4A) |
+| Breakout       | Pico W           |
+| -------------- | ---------------- |
+| VIN            | 3V3(OUT), pin 36 |
+| GND            | GND              |
+| SDA (SPI MISO) | GP4 (pin 6)      |
+| CS             | GP5 (pin 7)      |
+| SCL (SPI SCK)  | GP6 (pin 9)      |
+| DI (SPI MOSI)  | GP7 (pin 10)     |
+| INT            | GP20 (pin 26)    |
+| RST            | GP21 (pin 27)    |
+| P0             | GP22 (pin 29)    |
+| P1             | 3V3(OUT), pin 36 |
+| BT, 3Vo        | Not connected    |
 
+- It runs in SPI mode (3 MHz) because it feeds the 200 Hz balance loop: a report read takes under 0.1 ms, against over 1 ms on I2C.
+- The sensor picks SPI mode when RST rises with both P0 and P1 high. P1 is tied high. P0 is driven high by the firmware before it releases RST, and afterwards serves as the WAKE line.
+- INT, RST and P0 must all be wired. The firmware won't build with any of them set to `-1`.
+- Keep the SPI wires short (under about 15 cm).
 - Mount it rigidly with +Z up, +X forward and +Y along the axle toward the left wheel.
-- INT and RST are recommended. If either is left unwired, set `IMU_PIN_INT` or `IMU_PIN_RST` to `-1` in [robot/config.h](../robot/config.h).
 
 ### VL53L0X distance sensor
 
@@ -116,7 +126,7 @@ Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V to
 | XSHUT, GPIO1 | Not connected    |
 
 - Face the sensor forward with a clear view.
-- It has its own I2C bus, separate from the BNO085.
+- It has the I2C1 bus to itself.
 - Add 4.7 kΩ pull-ups to 3.3 V on SDA and SCL if the breakout lacks them.
 
 ### Waveshare 2.42" OLED (SSD1309, 4-wire SPI)
@@ -182,8 +192,8 @@ Each check is a separate image for the robot, run with its VS Code task. Flash t
 
 - **Flash IMU Check (robot):**
   - Expect `Init: ok`, then orientation, gyro and accel readings. Lying flat, accel Z is about 9.8 m/s².
-  - "no response": check power and SDA/SCL.
-  - "No reports for 1 s": check INT, or set `IMU_PIN_INT` to `-1`.
+  - "sensor never pulled INT low": check power, INT, RST, and that P0 and P1 are wired (P1 to 3V3).
+  - "No reports for 1 s" or "SPI error": check MISO (SDA), SCK (SCL), MOSI (DI) and CS.
 - **Flash ToF Check (robot):**
   - Expect an I2C scan showing `0x29`, `Model ID 0xEE`, then distances that follow your hand.
   - An empty scan means a power or SDA/SCL problem.

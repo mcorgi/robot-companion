@@ -201,3 +201,43 @@ Both images were confirmed to build.
   - Cut flashing down to the two VS Code tasks.
   - Kept the file tree and code guide.
 - **Tables:** tables containing sentences became lists, and other long cells were shortened. Every table is now at most 69 characters wide, so none wrap in the editor.
+
+---
+
+## 10. Move the BNO085 to SPI
+
+**Date:** 2026-12-03
+
+**Prompt:**
+
+> bn085 should use SPI, it's running the motor loop
+
+**Output summary:** Claude moved the BNO085 from I2C0 to SPI0 at 3 MHz, its maximum:
+- **Pins:**
+  - SPI on the same header pins as before: MISO GP4 (breakout SDA), CS GP5, SCK GP6 (breakout SCL), MOSI GP7 (breakout DI).
+  - INT moved to GP20 and RST to GP21.
+  - P0 is a new wire to GP22.
+  - P1 is tied to 3V3.
+- **Why P0 needs a GPIO:** the sensor selects SPI mode when RST rises with P0 and P1 high, and the Pico's pins start low. The firmware holds P0 high through reset, then uses it as the WAKE line for writes. INT, RST and WAKE are now required.
+- **Driver (`robot/imu.c`):**
+  - Each packet is one full-duplex SPI transfer, instead of the I2C header read followed by a full re-read. A report takes under 0.1 ms instead of over 1 ms.
+  - Reads never wait on the sensor, so `imu_poll_for()` and its time budget were removed and the estimator calls `imu_poll()` directly.
+  - Status names now describe SPI failures.
+- **Other files:** `robot/config.h`, `imu_check`, CMake and the wiring docs and README were updated to match.
+
+Both images were confirmed to build. The change has not been tested on hardware.
+
+---
+
+## 11. Update the documentation for SPI
+
+**Date:** 2026-12-03
+
+**Prompt:**
+
+> update all documentation to match this
+
+**Output summary:** Claude checked every document for references to the BNO085's bus and pins. The wiring guide and README had already been updated in entry 10. It also:
+- Labelled each driver's bus (SPI0, SPI1, I2C1) in the README file tree.
+- Added a pointer from `imu=stale` to the IMU check in `docs/testing.md`.
+- Added entries 10 and 11 to this log.

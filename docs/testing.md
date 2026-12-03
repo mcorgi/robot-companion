@@ -9,6 +9,7 @@ WAIT_UPRIGHT imu=ok pitch=0.41 roll=-0.20 rate=0.1 target=0.00 duty=0.000 left=0
 ## 1. Check sensor directions
 
 1. **Pitch:**
+   - `imu=stale` means no BNO085 data. Run the IMU check in [wiring.md](wiring.md#sensor-checks).
    - Upright, pitch and roll read near 0. Tilt the top toward the range sensor, and **pitch must increase**.
    - If roll changes instead, align the BNO085's Y axis with the axle.
    - If only the sign is wrong, change `IMU_PITCH_SIGN`.

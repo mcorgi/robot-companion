@@ -59,15 +59,15 @@ robot-companion/
 │   ├── main.c             Entry point; wires every module together
 │   ├── config.h           All robot pins, PID gains and limits
 │   ├── estimator.c/.h     BNO085 reports -> pitch, roll, yaw and pitch rate
-│   ├── imu.c/.h           BNO085 driver (I2C, SH-2 protocol)
+│   ├── imu.c/.h           BNO085 driver (SPI0, SH-2 protocol)
 │   ├── encoder.c/.h       Wheel counts from the PIO decoder
 │   ├── quadrature_encoder.pio  PIO program that decodes encoder A/B signals
 │   ├── balance.c/.h       Cascaded PID: position -> speed -> lean -> motor duty
 │   ├── motor.c/.h         PWM to the L298N
 │   ├── safety.c/.h        Arm / fault state machine
 │   ├── behavior.c/.h      Obstacle reaction: hold, back up, turn
-│   ├── distance.c/.h      VL53L0X driver
-│   ├── display.c/.h       SSD1309 OLED driver (SPI, framebuffer)
+│   ├── distance.c/.h      VL53L0X driver (I2C1)
+│   ├── display.c/.h       SSD1309 OLED driver (SPI1, framebuffer)
 │   ├── eyes.c/.h          Eye drawings
 │   ├── wireless.c/.h      Wi-Fi access point and UDP link to the glove
 │   └── *_check.c, eyes_demo.c  Standalone diagnostic images
@@ -108,7 +108,7 @@ telemetry (core 0 -> core 1), copied under a critical section.
 ### Robot: polled vs. interrupt-driven
 
 - **Wheel encoders:** decoded by PIO hardware, so no edge is missed and no CPU time is used.
-- **BNO085:** polled every 5 ms, checking the INT pin before each I2C read. This matches the fixed-rate loop and keeps I2C out of interrupts.
+- **BNO085:** on SPI, polled every 5 ms, checking the INT pin before each read. A read takes under 0.1 ms and never waits on the sensor, so it fits inside the fixed-rate loop without interrupts.
 - **Motors:** hardware PWM, updated once per control tick.
 - **VL53L0X:** polled on core 1. Each measurement takes about 33 ms and isn't time-critical.
 - **Wi-Fi:** interrupt-driven, on core 1. Packets arrive at any time, and the interrupts stay off the balance core.

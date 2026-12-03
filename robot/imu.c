@@ -1,17 +1,28 @@
-// BNO085 driver over I2C. The sensor speaks CEVA's SH-2 protocol wrapped in
+// BNO085 driver over SPI. The sensor speaks CEVA's SH-2 protocol wrapped in
 // SHTP packets; this covers what the robot needs: reset, product ID, enabling
 // reports, and decoding the motion and orientation reports.
-// References: CEVA "SH-2 Reference Manual" and "SHTP Reference Manual".
+// References: CEVA "SH-2 Reference Manual", "SHTP Reference Manual" and the
+// BNO08X datasheet (SPI section).
+//
+// SPI rules for the BNO08x: mode 3, at most 3 MHz. The host may only start a
+// transaction while INT is low. Each transaction is full duplex: the sensor
+// sends its next packet while the host sends its own (or zeros), and the host
+// clocks as many bytes as the longer of the two. To send when the sensor has
+// nothing waiting, the host pulls WAKE low and waits for INT.
 
 #include "imu.h"
 
 #include <math.h>
 #include <string.h>
 
-#include "hardware/i2c.h"
+#include "hardware/spi.h"
 #include "pico/stdlib.h"
 
 #include "config.h"
+
+#if IMU_PIN_INT < 0 || IMU_PIN_RST < 0 || IMU_PIN_WAKE < 0
+#error "The BNO085 needs INT, RST and WAKE wired in SPI mode (see docs/wiring.md)."
+#endif
 
 // SHTP channels.
 enum {
@@ -35,11 +46,11 @@ enum {
 };
 
 #define HEADER_LEN 4
+#define MAX_TX_LEN (HEADER_LEN + 24)
 #define PRODUCT_ID_RECORD_LEN 16
 #define MAX_PRODUCT_IDS 4
 #define RX_BUFFER_LEN 1024
-#define I2C_TIMEOUT_US 10000u
-#define I2C_PACKET_TIMEOUT_US 60000u
+#define WAKE_TIMEOUT_US 50000u
 #define STARTUP_TIMEOUT_MS 1500u
 
 static uint8_t rx_buffer[RX_BUFFER_LEN];
@@ -50,52 +61,48 @@ static bool reset_complete;   // The sensor reported finishing a reset.
 static bool initialized;      // imu_init succeeded; later resets are unexpected.
 static bool unexpected_reset;
 static bool got_sensor_report;
-static imu_data_t scratch;    // Holds reports that arrive during imu_init.
+static imu_data_t scratch;    // Holds reports that arrive during imu_init or a write.
 
-// ---- Packet I/O --------------------------------------------------------------
+// ---- Pins ----------------------------------------------------------------------
+
+static void init_output(uint pin, bool level)
+{
+    gpio_init(pin);
+    gpio_put(pin, level);
+    gpio_set_dir(pin, GPIO_OUT);
+}
 
 static void init_pins(void)
 {
-    i2c_init(IMU_I2C, IMU_I2C_HZ);
-    gpio_set_function(IMU_PIN_SDA, GPIO_FUNC_I2C);
-    gpio_set_function(IMU_PIN_SCL, GPIO_FUNC_I2C);
-    // The breakout has 10K pull-ups; these are a weak backup.
-    gpio_pull_up(IMU_PIN_SDA);
-    gpio_pull_up(IMU_PIN_SCL);
-#if IMU_PIN_INT >= 0
+    spi_init(IMU_SPI, IMU_SPI_HZ);
+    // Mode 3: clock idles high, data sampled on the rising edge.
+    spi_set_format(IMU_SPI, 8, SPI_CPOL_1, SPI_CPHA_1, SPI_MSB_FIRST);
+    gpio_set_function(IMU_PIN_SCK, GPIO_FUNC_SPI);
+    gpio_set_function(IMU_PIN_MOSI, GPIO_FUNC_SPI);
+    gpio_set_function(IMU_PIN_MISO, GPIO_FUNC_SPI);
+    init_output(IMU_PIN_CS, 1);
+    // WAKE is also the PS0 strap: it must be high when RST is released to select SPI.
+    init_output(IMU_PIN_WAKE, 1);
+    init_output(IMU_PIN_RST, 1);
     gpio_init(IMU_PIN_INT);
     gpio_set_dir(IMU_PIN_INT, GPIO_IN);
     gpio_pull_up(IMU_PIN_INT);
-#endif
-#if IMU_PIN_RST >= 0
-    gpio_init(IMU_PIN_RST);
-    gpio_put(IMU_PIN_RST, 1);
-    gpio_set_dir(IMU_PIN_RST, GPIO_OUT);
-#endif
 }
 
-static bool write_packet(uint8_t channel, const uint8_t *payload, size_t length)
+static bool int_asserted(void)
 {
-    uint8_t buffer[HEADER_LEN + 24];
-    const size_t total = HEADER_LEN + length;
-    if (total > sizeof buffer) {
-        return false;
-    }
-    buffer[0] = (uint8_t)total;
-    buffer[1] = (uint8_t)(total >> 8);
-    buffer[2] = channel;
-    buffer[3] = tx_sequence[channel]++;
-    memcpy(buffer + HEADER_LEN, payload, length);
+    return !gpio_get(IMU_PIN_INT);
+}
 
-    // The sensor can be briefly busy (for example just after a reset), so retry.
-    for (int attempt = 0; attempt < 3; ++attempt) {
-        if (i2c_write_timeout_us(IMU_I2C, IMU_I2C_ADDRESS, buffer, total, false, I2C_TIMEOUT_US) ==
-            (int)total) {
-            return true;
+static bool wait_for_int(uint32_t timeout_us)
+{
+    const absolute_time_t deadline = make_timeout_time_us(timeout_us);
+    while (!int_asserted()) {
+        if (time_reached(deadline)) {
+            return false;
         }
-        sleep_ms(10);
     }
-    return false;
+    return true;
 }
 
 static int16_t read_i16(const uint8_t *p)
@@ -223,35 +230,15 @@ static void handle_control(const uint8_t *payload, size_t length)
     }
 }
 
-// Reads and handles one packet. Returns -1 on an I2C error, 0 if the sensor had
-// nothing to send, 1 otherwise.
-static int service(imu_data_t *data, uint32_t budget_us)
+// Handles one received packet (header included).
+static void handle_packet(imu_data_t *data, const uint8_t *packet, size_t length)
 {
-    // Read the header to learn the packet length, then read the whole packet;
-    // the sensor sends the header again at the start of the second read.
-    uint8_t header[HEADER_LEN];
-    const absolute_time_t deadline = make_timeout_time_us(budget_us);
-    const uint32_t header_timeout = budget_us < I2C_TIMEOUT_US ? budget_us : I2C_TIMEOUT_US;
-    if (i2c_read_timeout_us(IMU_I2C, IMU_I2C_ADDRESS, header, HEADER_LEN, false, header_timeout) !=
-        HEADER_LEN) {
-        return -1;
+    if (packet[1] & 0x80u) {
+        return;  // Tail of a packet longer than the buffer (only the startup advertisement).
     }
-    const uint16_t length = (uint16_t)(header[0] | (header[1] << 8)) & 0x7FFFu;
-    if (length <= HEADER_LEN || length == 0x7FFFu) {
-        return 0;
-    }
-    const size_t to_read = length < RX_BUFFER_LEN ? length : RX_BUFFER_LEN;
-    if (i2c_read_blocking_until(IMU_I2C, IMU_I2C_ADDRESS, rx_buffer, to_read, false, deadline) !=
-        (int)to_read) {
-        return -1;
-    }
-    if (rx_buffer[1] & 0x80u) {
-        return 1;  // Tail of a packet longer than the buffer (only the startup advertisement).
-    }
-
-    const uint8_t *payload = rx_buffer + HEADER_LEN;
-    const size_t payload_len = to_read - HEADER_LEN;
-    switch (rx_buffer[2]) {
+    const uint8_t *payload = packet + HEADER_LEN;
+    const size_t payload_len = length - HEADER_LEN;
+    switch (packet[2]) {
     case CHANNEL_EXECUTABLE:
         if (payload[0] == EXECUTABLE_RESET_COMPLETE) {
             reset_complete = true;
@@ -270,11 +257,73 @@ static int service(imu_data_t *data, uint32_t budget_us)
     default:
         break;  // Advertisement and other channels aren't needed.
     }
+}
+
+// One full-duplex transaction; call only while INT is low. Sends tx (or zeros)
+// and handles whatever packet the sensor sends back. Returns -1 if the header
+// is garbage (MISO stuck high), 0 if the sensor had nothing to send, 1 otherwise.
+static int transfer(imu_data_t *data, const uint8_t *tx, size_t tx_len)
+{
+    static const uint8_t no_tx[HEADER_LEN] = {0};
+    gpio_put(IMU_PIN_CS, 0);
+    spi_write_read_blocking(IMU_SPI, tx ? tx : no_tx, rx_buffer, HEADER_LEN);
+    const uint16_t raw_len = (uint16_t)(rx_buffer[0] | (rx_buffer[1] << 8));
+    const uint16_t rx_len = raw_len == 0xFFFFu ? 0 : (raw_len & 0x7FFFu);
+    const size_t rx_take = rx_len < RX_BUFFER_LEN ? rx_len : RX_BUFFER_LEN;
+
+    // Finish sending our packet, then keep clocking until theirs is in.
+    size_t done = HEADER_LEN;
+    if (tx_len > done) {
+        spi_write_read_blocking(IMU_SPI, tx + done, rx_buffer + done, tx_len - done);
+        done = tx_len;
+    }
+    if (rx_take > done) {
+        spi_read_blocking(IMU_SPI, 0, rx_buffer + done, rx_take - done);
+    }
+    gpio_put(IMU_PIN_CS, 1);
+
+    if (raw_len == 0xFFFFu) {
+        return -1;
+    }
+    if (rx_take <= HEADER_LEN) {
+        return 0;
+    }
+    handle_packet(data, rx_buffer, rx_take);
     return 1;
 }
 
-// Services packets until *flag is set or the timeout passes. Returns whether
-// the sensor answered at all.
+static bool write_packet(uint8_t channel, const uint8_t *payload, size_t length)
+{
+    uint8_t buffer[MAX_TX_LEN];
+    const size_t total = HEADER_LEN + length;
+    if (total > sizeof buffer) {
+        return false;
+    }
+    buffer[0] = (uint8_t)total;
+    buffer[1] = (uint8_t)(total >> 8);
+    buffer[2] = channel;
+    buffer[3] = tx_sequence[channel]++;
+    memcpy(buffer + HEADER_LEN, payload, length);
+
+    // WAKE asks the sensor to open a transaction by pulling INT low.
+    gpio_put(IMU_PIN_WAKE, 0);
+    const bool ready = wait_for_int(WAKE_TIMEOUT_US);
+    gpio_put(IMU_PIN_WAKE, 1);
+    return ready && transfer(&scratch, buffer, total) >= 0;
+}
+
+// Reads and handles one packet if INT says one is waiting. Returns -1 on a bus
+// error, 0 if nothing was waiting, 1 otherwise.
+static int service(imu_data_t *data)
+{
+    if (!int_asserted()) {
+        return 0;
+    }
+    return transfer(data, NULL, 0);
+}
+
+// Services packets until *flag is set, *count is nonzero or the timeout passes.
+// Returns whether the sensor sent anything at all.
 static bool service_until(const volatile bool *flag, const size_t *count, uint32_t timeout_ms)
 {
     bool answered = false;
@@ -283,12 +332,11 @@ static bool service_until(const volatile bool *flag, const size_t *count, uint32
         if ((flag && *flag) || (count && *count > 0)) {
             break;
         }
-        const int result = service(&scratch, I2C_PACKET_TIMEOUT_US);
-        if (result >= 0) {
+        const int result = service(&scratch);
+        if (result > 0) {
             answered = true;
-        }
-        if (result <= 0) {
-            sleep_ms(5);
+        } else {
+            sleep_ms(1);
         }
     }
     return answered;
@@ -305,16 +353,15 @@ imu_status_t imu_init(void)
     product_id_count = 0;
     memset(tx_sequence, 0, sizeof tx_sequence);
 
-#if IMU_PIN_RST >= 0
+    // Hardware reset. The sensor latches SPI mode from PS0 (WAKE, held high) and
+    // PS1 (tied high) as RST rises, then sends an advertisement and "reset complete".
     gpio_put(IMU_PIN_RST, 0);
     sleep_ms(10);
     gpio_put(IMU_PIN_RST, 1);
-#endif
 
-    // After a reset the sensor sends an advertisement, then "reset complete".
     bool answered = service_until((const volatile bool *)&reset_complete, NULL, STARTUP_TIMEOUT_MS);
     if (!reset_complete) {
-        // No reset pin, or the sensor was already running: ask it to reset itself.
+        // Missed the startup packets: ask the sensor to reset itself.
         const uint8_t reset[] = {EXECUTABLE_RESET};
         if (write_packet(CHANNEL_EXECUTABLE, reset, sizeof reset)) {
             answered = true;
@@ -322,7 +369,7 @@ imu_status_t imu_init(void)
         answered |= service_until((const volatile bool *)&reset_complete, NULL, STARTUP_TIMEOUT_MS);
     }
     if (!answered) {
-        return IMU_ERR_NO_ACK;
+        return IMU_ERR_NO_RESPONSE;
     }
     if (!reset_complete) {
         return IMU_ERR_NO_RESET;
@@ -330,7 +377,7 @@ imu_status_t imu_init(void)
 
     const uint8_t request[] = {ID_PRODUCT_ID_REQUEST, 0};
     if (!write_packet(CHANNEL_CONTROL, request, sizeof request)) {
-        return IMU_ERR_I2C;
+        return IMU_ERR_BUS;
     }
     service_until(NULL, &product_id_count, 1000);
     if (product_id_count == 0) {
@@ -348,14 +395,14 @@ const char *imu_status_name(imu_status_t status)
     switch (status) {
     case IMU_OK:
         return "ok";
-    case IMU_ERR_NO_ACK:
-        return "no response at I2C address";
+    case IMU_ERR_NO_RESPONSE:
+        return "sensor never pulled INT low";
     case IMU_ERR_NO_RESET:
         return "sensor never finished resetting";
     case IMU_ERR_NO_PRODUCT_ID:
         return "no reply to product ID request";
-    case IMU_ERR_I2C:
-        return "I2C error during setup";
+    case IMU_ERR_BUS:
+        return "SPI error during setup";
     }
     return "unknown";
 }
@@ -382,18 +429,8 @@ bool imu_enable_report(imu_report_t report, uint32_t interval_us)
 
 int imu_poll(imu_data_t *data)
 {
-    return imu_poll_for(data, I2C_PACKET_TIMEOUT_US);
-}
-
-int imu_poll_for(imu_data_t *data, uint32_t budget_us)
-{
-#if IMU_PIN_INT >= 0
-    if (gpio_get(IMU_PIN_INT)) {
-        return 0;  // INT is high: the sensor has nothing to send.
-    }
-#endif
     got_sensor_report = false;
-    const int result = service(data, budget_us);
+    const int result = service(data);
     if (result < 0) {
         return -1;
     }
