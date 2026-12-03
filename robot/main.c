@@ -17,8 +17,8 @@
 #include "safety.h"
 #include "wireless.h"
 
-// Core 0 runs only the 5 ms balance loop. Core 1 owns everything slower or
-// interrupt-heavy: USB serial, the range sensor, the OLED and the Wi-Fi link.
+// Core 0 runs the 5 ms balance loop and services USB interrupts. Core 1 prints
+// telemetry, reads commands and manages the range sensor, OLED and Wi-Fi link.
 
 typedef struct {
     int mm;
@@ -34,7 +34,7 @@ typedef struct {
     robot_state_t state;
     motion_t motion;
     bool imu_fresh, arm_requested;
-    float pitch, roll, rate, target, duty;
+    float pitch, roll, yaw, pitch_rate;
     wheel_counts_t wheels;
 } telemetry_t;
 
@@ -63,7 +63,6 @@ static void track_arm_presses(inputs_t *in, bool fresh)
 
 static void peripherals(void)
 {
-    // Starting these here puts their interrupts on core 1. USB stdio starts on core 0 in main().
     display_init();
     const bool radio = wireless_init();
 
@@ -126,15 +125,11 @@ static void peripherals(void)
             last_frame = now;
         }
         if (now - last_print >= 250000) {
-            static const char *const states[] = {"WAIT_UPRIGHT","BALANCING","FALLEN","IMU_LOST","LOOP_FAULT"};
-            static const char *const motions[] = {"hold","back","turn"};
-            printf("%s%s imu=%s pitch=%.2f roll=%.2f rate=%.1f target=%.2f duty=%.3f "
-                   "left=%ld right=%ld range_mm=%d avoid=%s",
-                   states[t.state], t.state == WAIT_UPRIGHT && t.arm_requested ? "(armed)" : "",
-                   t.imu_fresh ? "ok" : "stale", t.pitch, t.roll,
-                   t.rate, t.target, t.duty, (long)t.wheels.left, (long)t.wheels.right,
-                   range_mm, motions[t.motion]);
-            printf(" glove=%s\n", !radio ? "wifi-failed" : in.glove_fresh ? "ok" : "none");
+            printf("pitch_deg=%.2f roll_deg=%.2f yaw_deg=%.2f pitch_rate_dps=%.1f "
+                   "left_ticks=%ld right_ticks=%ld range_mm=%.0f\n",
+                   t.imu_fresh ? t.pitch : NAN, t.imu_fresh ? t.roll : NAN,
+                   t.imu_fresh ? t.yaw : NAN, t.imu_fresh ? t.pitch_rate : NAN,
+                   (long)t.wheels.left, (long)t.wheels.right, range_mm > 0 ? (float)range_mm : NAN);
             last_print = now;
         }
         sleep_ms(5);
@@ -148,10 +143,9 @@ static int32_t count_delta(int32_t now, int32_t previous)
 
 int main(void)
 {
-    // USB stdio on core 0, before core 1 starts: its interrupt handlers and
-    // background task then run on core 0. Core 1 still prints and reads keys.
-    stdio_init_all();
     motor_init();
+    // USB stdio must start on the core that owns the SDK's default alarm pool.
+    stdio_init_all();
     // Before core 1 starts Wi-Fi: the encoder program must claim PIO address 0.
     encoder_init();
     critical_section_init(&lock);
@@ -236,9 +230,11 @@ int main(void)
             controller = (balance_t){0};
         }
         critical_section_enter_blocking(&lock);
-        telemetry = (telemetry_t){safety.state, behavior.motion, fresh, safety.arm_requested,
-            attitude.pitch, attitude.roll, attitude.pitch_rate, controller.target_pitch,
-            controller.duty, wheels};
+        telemetry = (telemetry_t){
+            .state = safety.state, .motion = behavior.motion, .arm_requested = safety.arm_requested,
+            .imu_fresh = fresh, .pitch = attitude.pitch, .roll = attitude.roll,
+            .yaw = attitude.yaw, .pitch_rate = attitude.pitch_rate, .wheels = wheels
+        };
         critical_section_exit(&lock);
         watchdog_update();
     }

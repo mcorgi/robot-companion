@@ -1,4 +1,4 @@
-# Glove ↔ robot link
+r# Glove ↔ robot link
 
 | Setting       | Value                                |
 | ------------- | ------------------------------------ |

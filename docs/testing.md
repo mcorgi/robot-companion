@@ -1,15 +1,15 @@
 # First power and PID tuning
 
-Do steps 1–2 with the **motor supply disconnected** and the robot on USB. Keep the glove powered, because the robot only arms after a press of glove button 1. The robot prints a status line four times a second:
+Do steps 1–2 with the **motor supply disconnected** and the robot on USB. The robot prints sensor readings four times per second, even with the glove off. A missing or stale IMU or range reading appears as `nan`.
 
 ```text
-WAIT_UPRIGHT imu=ok pitch=0.41 roll=-0.20 rate=0.1 target=0.00 duty=0.000 left=0 right=0 range_mm=245 avoid=hold glove=ok
+pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 left_ticks=0 right_ticks=0 range_mm=245
 ```
 
 ## 1. Check sensor directions
 
 1. **Pitch:**
-   - `imu=stale` means no BNO085 data. Run the IMU check in [wiring.md](wiring.md#sensor-checks).
+   - If `pitch_deg=nan` persists, run the SPI IMU check in [wiring.md](wiring.md#sensor-checks).
    - Upright, pitch and roll read near 0. Tilt the top toward the range sensor, and **pitch must increase**.
    - If roll changes instead, align the BNO085's Y axis with the axle.
    - If only the sign is wrong, change `IMU_PITCH_SIGN`.
@@ -17,14 +17,14 @@ WAIT_UPRIGHT imu=ok pitch=0.41 roll=-0.20 rate=0.1 target=0.00 duty=0.000 left=0
    - Turn each wheel forward one revolution by hand. Only that wheel's count should increase.
    - If it decreases, swap that encoder's yellow and green wires, or change its `*_ENCODER_SIGN`.
    - The firmware counts 4 per encoder line, which is 44 counts per motor turn. Divide counts per wheel turn by 44 to get the gear ratio.
-3. **Range:** `range_mm` should follow a target 100–300 mm in front of the sensor. 0 means no reading.
-4. **Glove:** `glove=ok` appears a few seconds after the glove powers up.
+3. **Range:** `range_mm` should follow a target 100–300 mm in front of the sensor.
+4. **Glove:** Power the glove for the arming test. Its own serial monitor shows `link=ok` when linked.
 
 ## 2. Check arming and faults
 
-1. Press glove button 1. The status shows `WAIT_UPRIGHT(armed)`.
-2. Hold the chassis still, within 5° of upright and 6° of level, for 2 seconds. It switches to `BALANCING`.
-3. Lean it past 32°. It shows `FALLEN` with `duty=0.000`.
+1. Press glove button 1. The glove's serial monitor shows `link=armed` when the robot acknowledges the press.
+2. Hold the chassis still, within 5° of upright and 6° of level, for 2 seconds. The robot's OLED eyes open fully when balancing starts.
+3. Lean it past 32° in pitch or roll. The OLED eyes narrow to slits when the robot enters the fallen state.
 
 Faults latch until the Pico restarts:
 

@@ -45,7 +45,7 @@ The Wi-Fi name and password are in [common/protocol.h](common/protocol.h). Flash
    - Tipping past 32°, losing the IMU or a late control loop cuts the motors. These faults stay latched until the robot is power-cycled.
    - If the glove link drops while balancing, the robot keeps balancing in place.
 
-Both boards print a status line over USB serial. The robot also accepts drive keys over serial ([docs/testing.md](docs/testing.md#5-bench-commands)).
+The robot prints IMU angles, pitch rate, wheel encoder counts and range over USB four times per second. The glove prints its own status line. The robot also accepts [drive keys over serial](docs/testing.md#5-bench-commands).
 
 ## How the code is organized
 
@@ -99,7 +99,7 @@ CORE 1: everything slower (robot/main.c: peripherals)
   distance_poll()    VL53L0X range                            (distance.c)
   wireless_glove_age()  latest glove packet, arm presses      (wireless.c)
   eyes_status()      draw eyes, 10 times a second             (eyes.c -> display.c)
-  printf / getchar   USB serial status and bench commands
+  printf / getchar   USB sensor readings and bench commands
 
 The cores share two small structs, inputs (core 1 -> core 0) and
 telemetry (core 0 -> core 1), copied under a critical section.
@@ -112,7 +112,7 @@ telemetry (core 0 -> core 1), copied under a critical section.
 - **Motors:** hardware PWM, updated once per control tick.
 - **VL53L0X:** polled on core 1. Each measurement takes about 33 ms and isn't time-critical.
 - **Wi-Fi:** interrupt-driven, on core 1. Packets arrive at any time, and the interrupts stay off the balance core.
-- **OLED and USB serial:** core 1. Both are slow and must not delay balancing.
+- Core 1 updates the OLED, reads serial commands and prints telemetry. Core 0 initializes USB and services its interrupts.
 - **Watchdog:** core 0. If the balance loop hangs, it reboots and latches a fault.
 
 ### Glove: one loop
