@@ -8,6 +8,9 @@
 #include "pico/stdlib.h"
 
 #include "config.h"
+#if DISTANCE_TRACE_I2C
+#include <stdio.h>
+#endif
 
 enum {
     REG_SYSRANGE_START = 0x00,
@@ -55,6 +58,24 @@ static bool io_error;
 
 // ---- Register access --------------------------------------------------------
 
+static bool transfer_ok(uint8_t reg, const char *operation, int actual, size_t expected)
+{
+    if (actual == (int)expected) return true;
+#if DISTANCE_TRACE_I2C
+    if (!io_error) {
+        const char *reason = actual == PICO_ERROR_TIMEOUT ? "timeout" :
+                             actual == PICO_ERROR_GENERIC ? "bus abort/NACK" : "short transfer";
+        printf("I2C failure: %s reg=0x%02X result=%d (%s), expected=%u bytes\n",
+               operation, reg, actual, reason, (unsigned)expected);
+    }
+#else
+    (void)reg;
+    (void)operation;
+#endif
+    io_error = true;
+    return false;
+}
+
 static void write_bytes(uint8_t reg, const uint8_t *data, size_t length)
 {
     uint8_t buffer[7];
@@ -64,17 +85,16 @@ static void write_bytes(uint8_t reg, const uint8_t *data, size_t length)
     }
     const int written = i2c_write_timeout_us(DISTANCE_I2C, DISTANCE_I2C_ADDRESS, buffer,
                                              length + 1, false, I2C_TIMEOUT_US);
-    if (written != (int)(length + 1)) {
-        io_error = true;
-    }
+    transfer_ok(reg, "write", written, length + 1);
 }
 
 static void read_bytes(uint8_t reg, uint8_t *data, size_t length)
 {
-    if (i2c_write_timeout_us(DISTANCE_I2C, DISTANCE_I2C_ADDRESS, &reg, 1, true, I2C_TIMEOUT_US) != 1 ||
-        i2c_read_timeout_us(DISTANCE_I2C, DISTANCE_I2C_ADDRESS, data, length, false, I2C_TIMEOUT_US) !=
-            (int)length) {
-        io_error = true;
+    const int selected = i2c_write_timeout_us(DISTANCE_I2C, DISTANCE_I2C_ADDRESS,
+                                               &reg, 1, true, I2C_TIMEOUT_US);
+    if (!transfer_ok(reg, "select register for read", selected, 1) ||
+        !transfer_ok(reg, "read data", i2c_read_timeout_us(DISTANCE_I2C, DISTANCE_I2C_ADDRESS,
+                                                           data, length, false, I2C_TIMEOUT_US), length)) {
         for (size_t i = 0; i < length; ++i) {
             data[i] = 0;
         }
@@ -314,9 +334,24 @@ static bool get_spad_info(uint8_t *count, bool *type_is_aperture)
 
 static bool single_ref_calibration(uint8_t vhv_init_byte)
 {
+    if (io_error) return false;  // The sequence selection must have succeeded.
     write_reg(REG_SYSRANGE_START, 0x01u | vhv_init_byte);
-    if (!wait_for(REG_RESULT_INTERRUPT_STATUS, 0x07, true)) {
-        return false;
+    if (io_error) return false;
+
+    // Poll only the read-only ready bits. Never replay a calibration command.
+    const absolute_time_t deadline = make_timeout_time_us(POLL_TIMEOUT_US);
+    unsigned consecutive_errors = 0;
+    for (;;) {
+        sleep_ms(2);
+        io_error = false;
+        const uint8_t status = read_reg(REG_RESULT_INTERRUPT_STATUS);
+        if (io_error) {
+            if (++consecutive_errors == 3) return false;
+        } else {
+            consecutive_errors = 0;
+            if (status & 0x07u) break;
+        }
+        if (time_reached(deadline)) return false;
     }
     write_reg(REG_SYSTEM_INTERRUPT_CLEAR, 0x01);
     write_reg(REG_SYSRANGE_START, 0x00);
@@ -398,7 +433,7 @@ distance_status_t distance_init(void)
     uint8_t spad_count;
     bool spad_type_is_aperture;
     if (!get_spad_info(&spad_count, &spad_type_is_aperture)) {
-        return DISTANCE_ERR_SPAD_INFO;
+        return io_error ? DISTANCE_ERR_I2C : DISTANCE_ERR_SPAD_INFO;
     }
 
     uint8_t spad_map[6];
@@ -438,11 +473,11 @@ distance_status_t distance_init(void)
     // VHV and phase calibration.
     write_reg(REG_SYSTEM_SEQUENCE_CONFIG, 0x01);
     if (!single_ref_calibration(0x40)) {
-        return DISTANCE_ERR_CALIBRATION;
+        return io_error ? DISTANCE_ERR_VHV_I2C : DISTANCE_ERR_VHV_TIMEOUT;
     }
     write_reg(REG_SYSTEM_SEQUENCE_CONFIG, 0x02);
     if (!single_ref_calibration(0x00)) {
-        return DISTANCE_ERR_CALIBRATION;
+        return io_error ? DISTANCE_ERR_PHASE_I2C : DISTANCE_ERR_PHASE_TIMEOUT;
     }
     write_reg(REG_SYSTEM_SEQUENCE_CONFIG, 0xE8);
 
@@ -460,8 +495,14 @@ const char *distance_status_name(distance_status_t status)
         return "unexpected model ID (not a VL53L0X)";
     case DISTANCE_ERR_SPAD_INFO:
         return "timed out reading SPAD info";
-    case DISTANCE_ERR_CALIBRATION:
-        return "reference calibration timed out";
+    case DISTANCE_ERR_VHV_TIMEOUT:
+        return "VHV calibration timed out waiting for ready";
+    case DISTANCE_ERR_PHASE_TIMEOUT:
+        return "phase calibration timed out waiting for ready";
+    case DISTANCE_ERR_VHV_I2C:
+        return "I2C transfer failed during VHV calibration";
+    case DISTANCE_ERR_PHASE_I2C:
+        return "I2C transfer failed during phase calibration";
     case DISTANCE_ERR_I2C:
         return "I2C error during setup";
     }

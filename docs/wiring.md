@@ -14,10 +14,10 @@ Wire with all power disconnected. Check each supply with a multimeter before plu
 
 | Pico W   | Pin  | Connects to                             |
 | -------- | ---: | --------------------------------------- |
-| GP0      | 1    | Left encoder A (yellow)                 |
-| GP1      | 2    | Left encoder B (green)                  |
-| GP2      | 4    | VL53L0X SDA (I2C1)                      |
-| GP3      | 5    | VL53L0X SCL (I2C1)                      |
+| GP0      | 1    | VL53L0X SDA (I2C0)                      |
+| GP1      | 2    | VL53L0X SCL (I2C0)                      |
+| GP2      | 4    | Left encoder A (yellow)                 |
+| GP3      | 5    | Left encoder B (green)                  |
 | GP4      | 6    | BNO085 SDA, used as MISO (SPI0 RX)      |
 | GP5      | 7    | BNO085 CS                               |
 | GP6      | 9    | BNO085 SCL, used as SCK (SPI0 SCK)      |
@@ -88,8 +88,8 @@ Battery -, L298N GND, buck GND and Pico GND all join together.
 | ---------------- | ---------------- | ---------------- |
 | Blue, encoder +  | 3V3(OUT), pin 36 | 3V3(OUT), pin 36 |
 | Black, encoder − | GND              | GND              |
-| Yellow, A        | GP0 (pin 1)      | GP8 (pin 11)     |
-| Green, B         | GP1 (pin 2)      | GP9 (pin 12)     |
+| Yellow, A        | GP2 (pin 4)      | GP8 (pin 11)     |
+| Green, B         | GP3 (pin 5)      | GP9 (pin 12)     |
 
 Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V tolerant. A and B must be on consecutive GPIOs (A, then A + 1), because the PIO decoder reads them as a pair.
 
@@ -109,6 +109,7 @@ Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V to
 | P1             | 3V3(OUT), pin 36 |
 | BT, 3Vo        | Not connected    |
 
+- If the Pico's 3.3 V rail sags, power VIN and P1 from a separate regulated 3.3 V supply and connect its ground to Pico GND. Keep the regulator output separate from Pico pin 36. On the [Adafruit breakout](https://github.com/adafruit/Adafruit-BNO08x-PCB), the SDA/MISO pull-up goes to VIN, so using USB 5 V for VIN can put 5 V on GP4 with this direct wiring.
 - It runs in SPI mode (3 MHz) because it feeds the 200 Hz balance loop: a report read takes under 0.1 ms, against over 1 ms on I2C.
 - The sensor picks SPI mode when RST rises with both P0 and P1 high. P1 is tied high. P0 is driven high by the firmware before it releases RST, and afterwards serves as the WAKE line.
 - INT, RST and P0 must all be wired. The firmware won't build with any of them set to `-1`.
@@ -121,12 +122,12 @@ Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V to
 | ------------ | ---------------- |
 | VIN          | 3V3(OUT), pin 36 |
 | GND          | GND              |
-| SDA          | GP2 (pin 4)      |
-| SCL          | GP3 (pin 5)      |
+| SDA          | GP0 (pin 1)      |
+| SCL          | GP1 (pin 2)      |
 | XSHUT, GPIO1 | Not connected    |
 
 - Face the sensor forward with a clear view.
-- It has the I2C1 bus to itself.
+- It has the I2C0 bus to itself.
 - Add 4.7 kΩ pull-ups to 3.3 V on SDA and SCL if the breakout lacks them.
 
 ### Waveshare 2.42" OLED (SSD1309, 4-wire SPI)

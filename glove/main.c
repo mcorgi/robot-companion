@@ -64,10 +64,11 @@ int main(void)
         wireless_set_led(linked || (wireless_joined() && now / 250000 % 2));
 
         if (now - last_print >= 200000) {
-            printf("imu=%s roll=%6.1f pitch=%6.1f yaw=%6.1f buttons=0x%x link=%s\n",
+            printf("imu=%s roll=%6.1f pitch=%6.1f yaw=%6.1f buttons=0x%x link=%s wifi=%s\n",
                    !imu_ok ? "missing" : motion.calibrated ? "ok" : "calibrating",
                    motion.roll_deg, motion.pitch_deg, motion.yaw_deg, buttons_held(),
-                   linked ? (robot.armed ? "armed" : "ok") : wireless_joined() ? "no-reply" : "searching");
+                   linked ? (robot.armed ? "armed" : "ok") : wireless_joined() ? "no-reply" : "searching",
+                   wireless_status_name());
             last_print = now;
         }
     }

@@ -11,8 +11,11 @@ typedef enum {
     DISTANCE_ERR_NO_ACK,       // Nothing answered at the sensor's I2C address.
     DISTANCE_ERR_WRONG_ID,     // A device answered, but it isn't a VL53L0X.
     DISTANCE_ERR_SPAD_INFO,    // Timed out reading the SPAD calibration data.
-    DISTANCE_ERR_CALIBRATION,  // Reference calibration didn't finish.
+    DISTANCE_ERR_VHV_TIMEOUT,
+    DISTANCE_ERR_PHASE_TIMEOUT,
     DISTANCE_ERR_I2C,          // An I2C transfer failed partway through setup.
+    DISTANCE_ERR_VHV_I2C,
+    DISTANCE_ERR_PHASE_I2C,
 } distance_status_t;
 
 typedef struct {

@@ -94,6 +94,7 @@ add_executable(distance_check EXCLUDE_FROM_ALL
     robot/distance.c
 )
 target_link_libraries(distance_check PRIVATE pico_stdlib hardware_i2c)
+target_compile_definitions(distance_check PRIVATE DISTANCE_I2C_HZ=100000u DISTANCE_TRACE_I2C=1)
 pico_enable_stdio_usb(distance_check 1)
 pico_enable_stdio_uart(distance_check 0)
 pico_add_extra_outputs(distance_check)

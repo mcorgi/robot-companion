@@ -66,7 +66,7 @@ robot-companion/
 │   ├── motor.c/.h         PWM to the L298N
 │   ├── safety.c/.h        Arm / fault state machine
 │   ├── behavior.c/.h      Obstacle reaction: hold, back up, turn
-│   ├── distance.c/.h      VL53L0X driver (I2C1)
+│   ├── distance.c/.h      VL53L0X driver (I2C0)
 │   ├── display.c/.h       SSD1309 OLED driver (SPI1, framebuffer)
 │   ├── eyes.c/.h          Eye drawings
 │   ├── wireless.c/.h      Wi-Fi access point and UDP link to the glove

@@ -14,15 +14,17 @@
 // Both encoders use consecutive A/B GPIOs (decoded by PIO0). Each motor uses one
 // PWM slice driving one L298N channel: IA -> IN1/IN3, IA + 1 -> IN2/IN4, with
 // the board's ENA/ENB jumpers left on. GP23-25 and GP29 belong to the Wi-Fi chip.
-#define LEFT_ENCODER_A 0
+#define LEFT_ENCODER_A 2
 #define RIGHT_ENCODER_A 8
 #define LEFT_MOTOR_IA 16
 #define RIGHT_MOTOR_IA 18
 // VL53L0X time-of-flight distance sensor.
-#define DISTANCE_I2C i2c1
+#define DISTANCE_I2C i2c0
+#ifndef DISTANCE_I2C_HZ
 #define DISTANCE_I2C_HZ 400000u
-#define DISTANCE_PIN_SDA 2
-#define DISTANCE_PIN_SCL 3
+#endif
+#define DISTANCE_PIN_SDA 0
+#define DISTANCE_PIN_SCL 1
 #define DISTANCE_I2C_ADDRESS 0x29
 
 // BNO085 IMU (Adafruit 9-DOF breakout) in SPI mode on its own bus, so a
