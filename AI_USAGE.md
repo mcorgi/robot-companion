@@ -1,0 +1,203 @@
+# AI Usage Log
+
+Prompts given to Claude Code (Claude Opus 5.5) while working on this project, with a summary of each response.
+
+---
+
+## 1. Driver gap and polling/interrupt review
+
+**Date:** 2026-12-03
+
+**Prompt** (a pasted checklist followed by a question):
+
+```
+2 Perfboards
+Heat set inserts
+M3/M4 screws
+2 Pico W
+Motor drivers (more to be ordered) 
+Battery Pack (11.1 nominal, 13 V max)
+Buck converter
+3d printed cad for glove (has buttons on perfboard and pico w and IMU)
+3d printed cad for robot (has to hold power switch, h-bridge motor driver, wheels, time of flight sensor, oled screen, IMU)
+Fasteners via m3/m4 screws, m3/4 heat set inserts, zip ties)
+
+
+
+Motor spin
+Screen works
+Make sure TOF sensor works I2C
+
+
+
+Make sure MPU6050 works and make sure fancy IMU  works when it comes
+Make sure motor driver and motors work
+Make sure buttons work
+Make sure screws and heat set insert works
+Make sure Pico Ws work wirelessly
+```
+
+> some of this stuff is not related but are there drivers for all this stuff? doh't write anything just let me know the gaps, and also is the sensor data and motor control being handled properly? like, some things should be polled and some should be interrupt driven
+
+**Output summary:** Claude read the firmware without changing anything and answered in the terminal.
+
+- **Drivers that exist:** motors (PWM on IA/IB pins), wheel encoders, VL53L0X time-of-flight sensor, BNO085 IMU and SSD1309 OLED. All are on the robot side, and the sensors and OLED have standalone check targets.
+- **Gaps:** there is no MPU6050 driver and no button driver. Wireless code is missing on both the robot and the glove (`robot/wireless.c`, `glove/wireless.c`, `common/protocol.c` and `robot/tuning_web.c` are empty). All of the glove firmware files are empty, there is no `glove` build target, and the robot target doesn't link the CYW43 wireless library. `motor.c` will need rewriting if the new motor drivers use a PWM + IN1/IN2 + standby interface (TB6612-style). The L9110S is rated to 6.5 V, so the buck converter must bring the battery voltage below that.
+- **Polling vs. interrupts, done correctly:** encoders run on GPIO interrupts. The balance loop runs at a fixed 200 Hz rate using `sleep_until`. The BNO085 is polled and checks its data-ready pin before each read. The ToF sensor is polled without blocking on core 1. The OLED and serial output run on core 1. Motor PWM is generated in hardware.
+- **Weak spots it pointed out:**
+  - The BNO085 only sends orientation at 100 Hz while the loop runs at 200 Hz, and the pitch rate is calculated from orientation changes instead of read from the gyroscope.
+  - At high wheel speeds the encoder interrupts could miss edges, and a missed edge isn't reported. It suggested a PIO quadrature decoder instead.
+  - USB interrupts run on the same core as the balance loop and can disturb its timing.
+  - Wireless should be started on core 1 and stop the robot when the link drops.
+- **Glove recommendations:** read the MPU6050 on a fixed timer, or use its data-ready (INT) pin and only set a flag in the interrupt. Poll the buttons every 5–10 ms with debouncing, and use interrupts only if the glove needs to wake from sleep.
+
+---
+
+## 2. Create this log
+
+**Date:** 2026-12-03
+
+**Prompt:**
+
+> Create a file called AI_USAGE.md with one entry for every prompt that notes the exact prompt I wrote and then a summary of what you outputted from that prompt
+
+**Output summary:** Claude created this file (`AI_USAGE.md`) with an entry for each prompt so far. Each entry has the exact prompt text and a summary of the response.
+
+---
+
+## 3. Glove, wireless link and L298N planning
+
+**Date:** 2026-12-03
+
+**Prompt** (with the MPU-6000/MPU-6050 register map PDF and the Handsontec L298N user guide PDF attached):
+
+> the motor driver we are using is L298N. You have MPU6050 datasheet, and let me know if you need me to assign pins to the Pico. The buttons, let's just hook up four buttons that are active low with internal pull-up resistor. The glove firmware can be left empty for now. Let me know of any wiring changes. Also, write code for a 2 Pico W to talk to each other. Make sure to separate glove and robot code and make a way to flash both to two separate picos, the glove should be able to use the IMU to sense how the hand is moving and also see human input from the buttons for now, the specific functions of the IMu and the human button can wait for later. I will use your judgement on the correct handling of the peripherals. Any questions before we start? The main way this will work is wireless communication between glove pico w and robot pico w, and then the robot will take in IMU and wheel encoder and TOF sensor data to send PWM values and make it balance with PID, and also on the other car display cute images on the OLEd display. Ask any lingering questions that you cannot use your best judgement to answer.
+
+**Output summary:** Claude asked two questions before writing code: which board the glove uses, and how the two boards should connect over Wi-Fi.
+
+---
+
+## 4. Answers to Claude's questions
+
+**Date:** 2026-12-03
+
+**Prompt** (answers given in Claude's question dialog):
+
+> Glove board: Pico W (RP2040)
+>
+> Wi-Fi link: what are the various protocols pico Ws can use to talk to each other?
+
+**Output summary:** Claude compared the ways two Pico Ws can communicate:
+- Wi-Fi with the robot hosting its own network, plus UDP
+- Wi-Fi through an existing router, plus UDP
+- TCP
+- MQTT/HTTP
+- Bluetooth LE (connected or advertising-only)
+- Bluetooth Classic
+
+It explained that ESP-NOW only exists on ESP32 chips and that eduroam won't work with a Pico W. It recommended the robot hosting its own network with UDP. It also listed the decisions it planned to make on its own:
+- Keep the L298N on the existing IN1–IN4 pins.
+- Use GP4/5/6 for the MPU6050 and GP10–13 for the buttons.
+- Read the MPU6050 from its data-ready interrupt and poll the buttons.
+- Get pitch rate from the BNO085 gyro.
+- Run Wi-Fi and USB on core 1.
+- Decode the encoders with PIO.
+
+---
+
+## 5. Build the glove and wireless firmware
+
+**Date:** 2026-12-03
+
+**Prompt** (plus four follow-up messages sent while Claude was working):
+
+> Ok, use robot hosts network and UDP for wifi. Also, it's 5V for the pico's vin pin no? use complementary filter for the gyro and accelerometer. why count the wheel encoders in PIO hardware?
+
+> also make sure to update the AI_USAGE.md file, wiring documentation should be refined, readme should tell me exactly how to switch between flashing both picos and generally how to operate after following the wiring diagram. No need to include the meche construction details
+
+> also the robot should only start moving after taking input from glove to prevent it from immediately moving when the battery is connected
+
+> readme should also contain an explanation of how to read and understand the code in this repository, like the hiearchy and dependencies and all that. both should be pico w
+
+**Output summary:** Claude explained that the 5 V input pin is VSYS (pin 39) and that the Pico has no VIN pin. It explained that PIO decodes the encoders in hardware, so no edges are missed and the balance loop isn't interrupted. It then wrote:
+- **Shared link:** `common/protocol.*` (packet format, encode/decode) and `common/lwipopts.h`. The robot hosts a WPA2 access point at 192.168.4.1. The glove uses the fixed address 192.168.4.2 and sends over UDP port 4210 at 50 Hz. The robot replies with its status.
+- **Glove firmware (`glove/`):**
+  - MPU6050 driver at 200 Hz, triggered by the INT pin
+  - Complementary filter with gyro bias calibration at startup
+  - Four debounced, active-low buttons
+  - Wi-Fi join and rejoin, with the onboard LED showing link status
+- **Robot changes:**
+  - Wi-Fi access point on core 1, with USB serial also moved to core 1
+  - PIO quadrature encoders
+  - BNO085 gyro report for the pitch rate
+  - Comments for L298N drive/brake PWM
+  - The robot won't arm until it receives a press of glove button 1
+- **Build:** both boards target the Pico W (RP2040), so one `build/` folder produces `robot.uf2` and `glove.uf2`. The `Flash Robot` and `Flash Glove` VS Code tasks use `.vscode/flash-uf2.ps1`. Both images were confirmed to compile.
+
+---
+
+## 6. Trim scope and finish documentation
+
+**Date:** 2026-12-03
+
+**Prompt:**
+
+> yo you are doing excessive stuff. Read through the repository, edit the code if needed, skim all documentation and remove stale ones and write proper documentation, and make sure it builds and looks right. idk what all this is. Remove all this unnecessasry stuff you are wasting time with
+
+**Output summary:** Claude dropped the extra compiler-warning check. It removed stale files: the empty `robot/tuning_web.*`, the empty `docs/control.md`, and `project-file-tree.txt`, which the README now covers. It also removed the RP2350-only VS Code tasks. It rewrote:
+- `README.md`: setup, flashing each board, operating, and a code guide covering structure, cores, polling vs. interrupts and dependencies
+- `docs/wiring.md`: both Pico W boards, L298N and power
+- `docs/testing.md`: glove arming
+- `docs/protocol.md`
+
+It then confirmed that both images build.
+
+---
+
+## 7. Check what changed and whether it is too long
+
+**Date:** 2026-12-03
+
+**Prompt:**
+
+> so much has changed since the beginning of this session, did you like delete everything? also are you sure it needs to be this long? a lot of the code and documentation looks quite long.
+
+**Output summary:** Claude showed the diff against the last commit. Only four files had been deleted: three empty placeholders and the file guide that was merged into the README. The existing robot drivers and control code were untouched. Claude then listed which new files were longer than needed (the packet encoding, the glove IMU driver, the glove Wi-Fi code and the glove printout) and offered to trim them.
+
+---
+
+## 8. Trim the code and fix table formatting
+
+**Date:** 2026-12-03
+
+**Prompt:**
+
+> simpler packets, leaner glove driver and wifi code, shorter printout, code guide is fine, long but useful pin tables sure, that seems about right, basically use your judgement and make the code as concise and clear as possible and the repo, also your spacing of your | is horrible in the documentation btw
+
+**Output summary:** Claude made the following changes:
+- **Packets:** packed C structs sent as raw bytes, checked by a type tag and length. This removed `common/protocol.c`.
+- **Glove MPU6050 driver:** removed the chip-ID list, the polling fallback and the status codes.
+- **Glove Wi-Fi code:** removed the silent-rejoin logic.
+- **Buttons and orientation filter:** shortened.
+- **Printouts:** both boards now print one short status line.
+- **Docs:** updated for the simpler packets. Every markdown table's columns were padded so the `|` characters line up.
+
+Both images were confirmed to build.
+
+---
+
+## 9. Cut the README down and fix table wrapping
+
+**Date:** 2026-12-03
+
+**Prompt** (with a screenshot of a wrapped table in `docs/testing.md`):
+
+> the repo is excessive regarding all the flashing the robot and downloading vscode stuff like calm down, and yes I know how to check a serial monitor...., remove the where to start reading thing, keep the file tree, keep everything else, you can remove licenses and sources, and also please fix your spacing in the .md files. like look at it breh
+
+**Output summary:** Claude made the following changes:
+- **README:**
+  - Removed the setup, VS Code install and serial-monitor instructions.
+  - Removed the "Where to start reading" and "Licenses and sources" sections.
+  - Cut flashing down to the two VS Code tasks.
+  - Kept the file tree and code guide.
+- **Tables:** tables containing sentences became lists, and other long cells were shortened. Every table is now at most 69 characters wide, so none wrap in the editor.

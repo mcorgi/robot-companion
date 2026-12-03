@@ -1,0 +1,55 @@
+;
+; Copyright (c) 2023 Raspberry Pi (Trading) Ltd.
+;
+; SPDX-License-Identifier: BSD-3-Clause
+;
+; Quadrature decoder adapted from the pico-examples quadrature_encoder program.
+; Counts every edge of the A/B signals (4 counts per encoder line) in the Y
+; register and continuously pushes the count, so the CPU just reads the newest
+; value. Invalid transitions (both pins changed) are ignored.
+;
+; Pins: in_base = A, in_base + 1 = B. The program must be loaded at offset 0
+; because the first 16 instructions form a jump table indexed by
+; (previous AB << 2) | current AB.
+
+.program quadrature_encoder
+.origin 0
+
+    JMP update    ; 00 -> 00
+    JMP decrement ; 00 -> 01
+    JMP increment ; 00 -> 10
+    JMP update    ; 00 -> 11 (invalid)
+    JMP increment ; 01 -> 00
+    JMP update    ; 01 -> 01
+    JMP update    ; 01 -> 10 (invalid)
+    JMP decrement ; 01 -> 11
+    JMP decrement ; 10 -> 00
+    JMP update    ; 10 -> 01 (invalid)
+    JMP update    ; 10 -> 10
+    JMP increment ; 10 -> 11
+    JMP update    ; 11 -> 00 (invalid)
+    JMP increment ; 11 -> 01
+decrement:
+    ; 11 -> 10. "JMP Y--" to the next address is a plain decrement.
+    JMP Y--, update
+
+.wrap_target
+update:
+    ; 11 -> 11 lands here too.
+    MOV ISR, Y
+    PUSH noblock
+
+sample_pins:
+    ; Previous AB (kept in OSR) then current AB form the 4-bit jump index.
+    OUT ISR, 2
+    IN PINS, 2
+    MOV OSR, ISR
+    MOV PC, ISR
+
+increment:
+    ; PIO has no increment: negate, decrement, negate.
+    MOV Y, ~Y
+    JMP Y--, increment_cont
+increment_cont:
+    MOV Y, ~Y
+.wrap
