@@ -1,21 +1,24 @@
 # Robot Companion
 
-The robot firmware runs Intellar's 128×64 eye demo on a Waveshare 2.42-inch OLED using a Raspberry Pi Pico 2. The demo starts with sleeping eyes and cycles through waking up, side glances, blinks, a happy expression, sleep, and quick gaze shifts. [Intellar's original project](https://github.com/intellar/oled_eye_display)
+Standalone two-wheel balancing firmware for the **robot Pico 2 W**. The BNO085 supplies pitch, the wheel encoders supply speed and position feedback, and two L9110 channels drive brushed DC motors. When held upright and still for two seconds, the robot arms and tries to hold its position. Two consecutive front range readings below 200 mm request a short retreat and turn. The starter gains need bench tuning on the assembled chassis.
 
-- [OLED wiring](docs/wiring.md) lists the Pico header pins.
-- [robot/display.c](robot/display.c) resets the SSD1309, stores pixels in a 1 KiB framebuffer, and sends each frame over SPI.
-- [robot/eyes.c](robot/eyes.c) ports the default Adafruit-rendered demo from Intellar's Arduino sketch at revision `356619b`. It runs automatically on boot.
-- [robot/config.h](robot/config.h) defines the OLED pins and SPI speed.
+For a guide to the control loop, sensor drivers, display code and placeholder files, see the [project file guide](project-file-tree.txt).
 
-## Build and flash
+## Wire and flash
 
-Use the Raspberry Pi Pico C/C++ SDK 2.1.0 or newer. With CMake, Ninja, and the Arm embedded toolchain on your PATH and `PICO_SDK_PATH` set to the SDK directory, run:
+1. Follow the [robot wiring map](docs/wiring.md), including the BNO085 mode strap and motor supply checks.
+2. With motor power off, hold **BOOTSEL** while connecting the robot Pico 2 W over USB. Release it and copy `build/robot.uf2` onto the RP2350 drive. The board restarts automatically.
+3. Follow the [first-power and PID checks](docs/testing.md) before releasing the robot. The OLED shows narrow eyes while waiting, open eyes while balancing, and thin lines after a fault. USB serial reports the cause. Once tuned, the same image boots and runs on battery power alone.
+
+## Rebuild after tuning
+
+Use the Pico SDK and toolchain from the Raspberry Pi Pico VS Code extension, or a Pico SDK shell with CMake, Ninja and the Arm toolchain available.
 
 ```sh
-cmake -S . -B build -G Ninja -DPICO_BOARD=pico2
+cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
 cmake --build build --target robot
 ```
 
-Hold **BOOTSEL** while plugging the Pico 2 into USB. Copy `build/robot.uf2` to the USB drive that appears. After the board restarts, the eyes will appear as two thin lines for three seconds before waking up.
+The gains and trim are together in [robot/config.h](robot/config.h). The USB serial console also accepts short movement commands for bench testing. See [first-power and PID checks](docs/testing.md).
 
-The animation port is distributed under [Intellar's MIT license](LICENSE-intellar).
+The optional `eyes_demo` target builds the original Intellar animation. The `oled_check` target builds the display diagnostic. The graphics port uses [Intellar's MIT license](LICENSE-intellar). The VL53L0X startup sequence derives from [Pololu's driver](https://github.com/pololu/vl53l0x-arduino/tree/9f3773cb48d4e4e844d689cfc529a06f96d1d264) and includes the [Pololu and ST notices](LICENSE-vl53l0x).

@@ -15,7 +15,7 @@ if (EXISTS "${picoVscode}")
 endif()
 # ====================================================================================
 
-set(PICO_BOARD pico2 CACHE STRING "Target Pico board")
+set(PICO_BOARD pico2_w CACHE STRING "Target Pico board")
 include(pico_sdk_import.cmake)
 
 project(robot C CXX ASM)
@@ -26,9 +26,25 @@ add_executable(robot
     robot/main.c
     robot/display.c
     robot/eyes.c
+    robot/imu.c
+    robot/motor.c
+    robot/encoder.c
+    robot/balance.c
+    robot/behavior.c
+    robot/safety.c
+    robot/distance.c
 )
-target_link_libraries(robot PRIVATE pico_stdlib hardware_spi)
+target_link_libraries(robot PRIVATE pico_stdlib pico_multicore hardware_spi
+    hardware_i2c hardware_uart hardware_pwm hardware_watchdog m)
+# A connected terminal that stops reading must not delay range polling.
+target_compile_definitions(robot PRIVATE PICO_STDIO_USB_STDOUT_TIMEOUT_US=1000)
+pico_enable_stdio_usb(robot 1)
+pico_enable_stdio_uart(robot 0)
 pico_add_extra_outputs(robot)
+
+add_executable(eyes_demo EXCLUDE_FROM_ALL robot/eyes_demo.c robot/display.c robot/eyes.c)
+target_link_libraries(eyes_demo PRIVATE pico_stdlib hardware_spi)
+pico_add_extra_outputs(eyes_demo)
 
 add_executable(oled_check EXCLUDE_FROM_ALL
     robot/oled_check.c

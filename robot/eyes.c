@@ -87,6 +87,18 @@ static void set_height(int height, int min_height)
                             (EYE_HEIGHT - min_height);
 }
 
+void eyes_status(int height, int gaze)
+{
+    reset_eyes();
+    set_height(height, 2);
+    left_eye.x += gaze;
+    right_eye.x += gaze;
+    display_clear();
+    draw_eye(&left_eye);
+    draw_eye(&right_eye);
+    display_show();
+}
+
 static void sleeping_eyes(void)
 {
     reset_eyes();
