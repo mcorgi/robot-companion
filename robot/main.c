@@ -63,8 +63,7 @@ static void track_arm_presses(inputs_t *in, bool fresh)
 
 static void peripherals(void)
 {
-    // Starting these here puts their interrupts on core 1.
-    stdio_init_all();
+    // Starting these here puts their interrupts on core 1. USB stdio starts on core 0 in main().
     display_init();
     const bool radio = wireless_init();
 
@@ -149,6 +148,9 @@ static int32_t count_delta(int32_t now, int32_t previous)
 
 int main(void)
 {
+    // USB stdio on core 0, before core 1 starts: its interrupt handlers and
+    // background task then run on core 0. Core 1 still prints and reads keys.
+    stdio_init_all();
     motor_init();
     // Before core 1 starts Wi-Fi: the encoder program must claim PIO address 0.
     encoder_init();
