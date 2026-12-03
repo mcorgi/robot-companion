@@ -1,6 +1,6 @@
 #pragma once
 
-#include "imu.h"
+#include "estimator.h"
 
 typedef enum { WAIT_UPRIGHT, BALANCING, FALLEN, IMU_LOST, LOOP_FAULT } robot_state_t;
 typedef struct {

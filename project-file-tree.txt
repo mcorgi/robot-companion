@@ -21,8 +21,9 @@ Robot firmware (build/robot.uf2)
                      SPEED_KP/KI and POSITION_KP tune wheel motion. Also contains
                      upright trim, motor and encoder signs, GPIOs and output limits.
 
-  robot/imu.c        Reads BNO085 UART packets, checks their checksum and extracts
-                     pitch, roll and yaw. Estimates pitch rate from successive reports.
+  robot/imu.c        Configures the BNO085 over I2C0 and decodes SH-2 sensor reports.
+  robot/estimator.c  Converts game rotation reports to pitch, roll and yaw. Estimates
+                     pitch rate from successive measurements for the balance loop.
   robot/encoder.c    Counts quadrature A/B edges and reports each wheel's position.
   robot/balance.c    Converts changes in wheel counts into speed. Position error
                      sets the desired speed, speed error sets the desired lean,
@@ -44,7 +45,10 @@ Robot firmware (build/robot.uf2)
   Each matching .h file declares the functions and types other modules can use.
   For example, encoder.h defines wheel_counts_t and encoder.c updates the counts.
 
-Display-only programs
+Standalone diagnostics and demos
+
+  robot/imu_check.c       Prints BNO085 orientation, gyro and accelerometer readings.
+  robot/distance_check.c  Scans the range bus and prints VL53L0X single-shot readings.
 
   robot/oled_check.c   Entry point for oled_check.uf2. Shows a checkerboard and an
                        all-lit screen to check the OLED wiring.
@@ -60,6 +64,7 @@ Build and editor files
   .gitignore              Excludes build/ from Git.
   LICENSE-intellar        License for the eye graphics port.
   LICENSE-vl53l0x         Notices for the range sensor driver.
+  .vscode/flash-uf2.ps1   Builds and flashes the selected sensor check on Windows.
   .vscode/tasks.json      VS Code actions for compiling, running, flashing and reset.
   .vscode/launch.json     Debugger launch configurations.
   .vscode/settings.json   Workspace and Pico tool paths.
@@ -74,7 +79,6 @@ Empty placeholders
   common/protocol.c/.h   Shared wireless message format.
   robot/wireless.c/.h    Robot side of the glove link.
   robot/tuning_web.c/.h  Wireless tuning interface.
-  robot/estimator.c/.h   Reserved estimator module. Current pitch handling is in imu.c.
   docs/control.md        Reserved control notes. Current tuning instructions are in
                          docs/testing.md.
   docs/protocol.md       Reserved wireless protocol notes.

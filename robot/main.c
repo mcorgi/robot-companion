@@ -12,7 +12,7 @@
 #include "distance.h"
 #include "encoder.h"
 #include "eyes.h"
-#include "imu.h"
+#include "estimator.h"
 #include "motor.h"
 #include "safety.h"
 
@@ -45,19 +45,20 @@ static void peripherals(void)
     uint32_t last_result = 0, last_print = 0, last_frame = 0;
     for (;;) {
         if (!ranging && time_reached(retry)) {
-            ranging = distance_init();
+            ranging = distance_init() == DISTANCE_OK && distance_start_continuous(0);
             retry = make_timeout_time_ms(2000);
             last_result = time_us_32();
         }
         uint32_t now = time_us_32();
         if (ranging) {
-            int mm = distance_poll();
-            if (mm == -2 || now - last_result > 500000) {
+            distance_reading_t reading;
+            if (now - last_result > 500000) {
                 ranging = false;
                 in.mm = 0;
                 in.near_samples = 0;
                 retry = make_timeout_time_ms(1000);
-            } else if (mm >= 0) {
+            } else if (distance_poll(&reading)) {
+                int mm = distance_reading_valid(&reading) && reading.mm <= 2000 ? reading.mm : 0;
                 last_result = now;
                 in.range_us = now;
                 in.mm = mm;
@@ -108,9 +109,10 @@ int main(void)
     motor_init();
     stdio_init_all();
     encoder_init();
-    imu_init();
     critical_section_init(&lock);
     multicore_launch_core1(peripherals);
+    bool imu_ready = false;
+    absolute_time_t imu_retry = get_absolute_time();
 
     attitude_t attitude = {0};
     balance_t controller = {0};
@@ -122,6 +124,15 @@ int main(void)
     uint32_t last = time_us_32();
     absolute_time_t next = get_absolute_time();
     for (;;) {
+        if (!imu_ready && safety.state == WAIT_UPRIGHT && time_reached(imu_retry)) {
+            // Reset/product-ID negotiation can take seconds. Motors are off in WAIT_UPRIGHT.
+            watchdog_disable();
+            imu_ready = estimator_start();
+            watchdog_enable(100, true);
+            imu_retry = make_timeout_time_ms(2000);
+            last = time_us_32();
+            next = get_absolute_time();
+        }
         next = delayed_by_us(next, CONTROL_PERIOD_US);
         sleep_until(next);
         uint32_t now = time_us_32();
@@ -130,7 +141,7 @@ int main(void)
         bool late = elapsed > 3 * CONTROL_PERIOD_US;
         if (late) next = get_absolute_time();
 
-        imu_poll(&attitude);
+        if (imu_ready) imu_ready = estimator_poll(&attitude);
         bool fresh = attitude.valid && time_us_32() - attitude.received_us < 35000;
         wheel_counts_t wheels = encoder_counts();
         int32_t dl = count_delta(wheels.left, previous.left);

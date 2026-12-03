@@ -12,13 +12,26 @@
 #define OLED_PIN_DC 14
 
 // Both encoders use consecutive A/B GPIOs. Each motor uses one PWM slice.
-#define LEFT_ENCODER_A 6
+#define LEFT_ENCODER_A 0
 #define RIGHT_ENCODER_A 8
 #define LEFT_MOTOR_IA 16
 #define RIGHT_MOTOR_IA 18
-#define IMU_UART_RX 5
-#define RANGE_SDA 2
-#define RANGE_SCL 3
+// VL53L0X time-of-flight distance sensor.
+#define DISTANCE_I2C i2c1
+#define DISTANCE_I2C_HZ 400000u
+#define DISTANCE_PIN_SDA 2
+#define DISTANCE_PIN_SCL 3
+#define DISTANCE_I2C_ADDRESS 0x29
+
+// BNO085 IMU (Adafruit 9-DOF breakout) in I2C mode, on its own bus because the
+// BNO08x bends some I2C timing rules and is best kept away from other devices.
+#define IMU_I2C i2c0
+#define IMU_I2C_HZ 400000u
+#define IMU_PIN_SDA 4
+#define IMU_PIN_SCL 5
+#define IMU_PIN_INT 6   // Active low "data ready". Set to -1 if not wired.
+#define IMU_PIN_RST 7   // Active low reset. Set to -1 if not wired.
+#define IMU_I2C_ADDRESS 0x4A  // 0x4B if the breakout's DI pin is pulled high.
 
 // Positive wheel counts and positive motor duty mean chassis-forward.
 #define LEFT_ENCODER_SIGN 1

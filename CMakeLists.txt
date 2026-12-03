@@ -27,6 +27,7 @@ add_executable(robot
     robot/display.c
     robot/eyes.c
     robot/imu.c
+    robot/estimator.c
     robot/motor.c
     robot/encoder.c
     robot/balance.c
@@ -35,7 +36,7 @@ add_executable(robot
     robot/distance.c
 )
 target_link_libraries(robot PRIVATE pico_stdlib pico_multicore hardware_spi
-    hardware_i2c hardware_uart hardware_pwm hardware_watchdog m)
+    hardware_i2c hardware_pwm hardware_watchdog m)
 # A connected terminal that stops reading must not delay range polling.
 target_compile_definitions(robot PRIVATE PICO_STDIO_USB_STDOUT_TIMEOUT_US=1000)
 pico_enable_stdio_usb(robot 1)
@@ -58,3 +59,21 @@ endif()
 pico_enable_stdio_usb(oled_check 1)
 pico_enable_stdio_uart(oled_check 0)
 pico_add_extra_outputs(oled_check)
+
+add_executable(distance_check EXCLUDE_FROM_ALL
+    robot/distance_check.c
+    robot/distance.c
+)
+target_link_libraries(distance_check PRIVATE pico_stdlib hardware_i2c)
+pico_enable_stdio_usb(distance_check 1)
+pico_enable_stdio_uart(distance_check 0)
+pico_add_extra_outputs(distance_check)
+
+add_executable(imu_check EXCLUDE_FROM_ALL
+    robot/imu_check.c
+    robot/imu.c
+)
+target_link_libraries(imu_check PRIVATE pico_stdlib hardware_i2c)
+pico_enable_stdio_usb(imu_check 1)
+pico_enable_stdio_uart(imu_check 0)
+pico_add_extra_outputs(imu_check)

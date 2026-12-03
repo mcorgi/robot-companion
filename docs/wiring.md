@@ -25,26 +25,10 @@ Use one H-bridge channel per motor. Hold each driver input low during Pico reset
 | White, motor − | Left driver OB | Right driver OB |
 | Blue, encoder + (3.3–5 V) | Pico 3V3(OUT), pin 36 | Same 3.3 V rail |
 | Black, encoder − | Common GND | Common GND |
-| Yellow, encoder A | GP6, pin 9 | GP8, pin 11 |
-| Green, encoder B | GP7, pin 10 | GP9, pin 12 |
+| Yellow, encoder A | GP0, pin 1 | GP8, pin 11 |
+| Green, encoder B | GP1, pin 2 | GP9, pin 12 |
 
 Use 3.3 V for both encoders and any A/B pull-ups. White is a switched motor output. Keep it isolated from ground. Check wheel and encoder direction after mounting since the two wheels face opposite sides of the chassis.
-
-## IMU and front range sensor
-
-The linked ALAMSCN kit (B0DGL2P6XC) is listed as a two-pack of VL53L0X modules. Fit one front-facing module. Both start at the same I2C address, and the firmware uses a single range sensor. [Purchased sensor listing](https://www.amazon.com/dp/B0DGL2P6XC)
-
-| Breakout signal | Pico connection | Header pin |
-| --- | --- | --- |
-| Adafruit BNO085 VIN and P0 | 3V3(OUT) | 36 |
-| BNO085 SDA (UART transmit in RVC mode) | GP5, UART1 RX | 7 |
-| BNO085 GND | GND | 8 |
-| VL53L0X breakout SDA / SCL | GP2 / GP3, I2C1 | 4 / 5 |
-| VL53L0X breakout VIN / GND | 3V3(OUT) / GND | 36 / 3 |
-
-Leave the BNO085 P1 jumper at its factory low setting. Connect P0 high before applying power, or bridge its mode jumper. Leave SCL disconnected on the IMU. Mount the board rigidly with +Z upward, +X forward and +Y along the axle toward the left wheel. Confirm the pitch sign during bring-up. [Adafruit BNO085 UART-RVC wiring](https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/uart-rvc-for-arduino)
-
-The range driver expects a **VL53L0X** at 7-bit address 0x29 and checks its model ID. Confirm the marking on the purchased module and use a breakout rated for 3.3 V input and GPIO. Provide I2C pull-ups to 3.3 V if the breakout lacks them (typically 4.7 kΩ per line for short wiring). XSHUT must be high at the sensor's I/O voltage, normally through the breakout's own pull-up. Face the optical aperture forward with the path clear of the chassis.
 
 ## Optional OLED
 
@@ -74,3 +58,70 @@ If both displays stay dark, unplug USB and disconnect the OLED. Put the bare Pic
 Flash `build/robot.uf2` again to restore balancing firmware, or use the `eyes_demo` target for the original animation.
 
 [Waveshare Pico wiring](https://www.waveshare.com/wiki/2.42inch_OLED_Module#Working_with_Pico) · [Raspberry Pi Pico 2 pinout](https://pip-assets.raspberrypi.com/categories/1005-raspberry-pi-pico-2/documents/RP-008301-DS-1-Pico-2-Pinout.pdf)
+
+## Distance sensor wiring
+
+The linked ALAMSCN kit (B0DGL2P6XC) is listed as a two-pack of VL53L0X modules. Fit one front-facing module. Both start at the same I2C address, and the firmware uses a single range sensor. [Purchased sensor listing](https://www.amazon.com/dp/B0DGL2P6XC)
+
+The range driver expects a **VL53L0X** at 7-bit address 0x29 and checks its model ID. Confirm the marking on the purchased module and use a breakout rated for 3.3 V input and GPIO. Provide I2C pull-ups to 3.3 V if the breakout lacks them (typically 4.7 kΩ per line for short wiring). XSHUT must be high at the sensor's I/O voltage, normally through the breakout's own pull-up. Face the optical aperture forward with the path clear of the chassis.
+
+| Sensor label | Pico 2 signal | Physical header pin |
+| --- | --- | ---: |
+| VIN | 3V3(OUT) | 36 |
+| GND | GND | 3 or 38 |
+| SDA | GP2 (I2C1 SDA) | 4 |
+| SCL | GP3 (I2C1 SCL) | 5 |
+| XSHUT | Not connected | — |
+| GPIO1 | Not connected | — |
+
+### Distance sensor check
+
+Build the check with `cmake --build build --target distance_check` and copy `build/distance_check.uf2` to the Pico in BOOTSEL mode. Open the Pico's COM port in a serial monitor (any baud rate). The check waits for the monitor to connect, then prints an I2C scan, the model ID, and a distance reading about every 130 ms:
+
+```
+I2C scan on GP2 (SDA) / GP3 (SCL): 0x29
+Model ID 0xEE (expect 0xEE), revision 0x10
+Init: ok
+
+  152 mm  (status 11, 33 ms)
+```
+
+Hold a hand in front of the sensor and move it; the reading should follow within a few millimetres. With nothing within about 1.2 m, the check prints `out of range`.
+
+- If the scan finds nothing, check power and that SDA and SCL aren't swapped.
+- If the scan finds 0x29 but the model ID isn't 0xEE, the board may carry a VL53L1X, which this driver doesn't support. The check says so when it detects one.
+
+## IMU wiring
+
+The Adafruit BNO085 breakout runs in its default **I2C** mode at address **0x4A**, on its own bus (I2C0). Leave P0, P1 and DI unconnected so the board stays in I2C mode at that address.
+
+| Sensor label | Pico signal | Physical header pin |
+| --- | --- | ---: |
+| VIN | 3V3(OUT) | 36 |
+| GND | GND | 8 or 38 |
+| SDA | GP4 (I2C0 SDA) | 6 |
+| SCL | GP5 (I2C0 SCL) | 7 |
+| INT | GP6 | 9 |
+| RST | GP7 | 10 |
+| P0, P1, DI, CS, BT, 3Vo | Not connected | — |
+
+Mount the board rigidly with +Z up, +X forward and +Y pointing along the axle toward the left wheel. Check that tipping forward increases pitch before enabling motor power. If P0 was strapped high for UART-RVC, remove that strap and power-cycle the breakout for I2C operation.
+
+INT and RST are optional but recommended: RST lets the Pico reset a stuck sensor, and INT tells it when data is waiting. If you leave either unwired, set `IMU_PIN_INT` or `IMU_PIN_RST` to `-1` in `robot/config.h`.
+
+### IMU check
+
+Run **Tasks: Run Task → Flash IMU Check (imu_check)**, then open the Pico's COM port in a serial monitor. The check resets the sensor, prints its firmware parts, and then prints orientation, gyro and accelerometer readings 10 times a second:
+
+```
+Init: ok
+  Part 10004148: version 3.2.13 build 6
+Reports enabled at 100 Hz
+
+roll    0.41  pitch   -1.20  yaw   12.30 deg | gyro   0.00   0.01  -0.00 rad/s | accel  -0.20   0.07   9.79 m/s^2
+```
+
+Lying flat, accel Z should read about 9.8 m/s² and roll and pitch near 0. Tilt the board and roll (about X) or pitch (about Y) should follow; the X and Y axes are printed on the breakout.
+
+- If init says "no response at I2C address", check power and that SDA and SCL aren't swapped. Confirm DI is low for address 0x4A.
+- If it prints "No reports for 1 s", check the INT wire, or set `IMU_PIN_INT` to `-1`.
