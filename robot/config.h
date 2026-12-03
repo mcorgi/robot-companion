@@ -11,7 +11,9 @@
 #define OLED_PIN_CS 13
 #define OLED_PIN_DC 14
 
-// Both encoders use consecutive A/B GPIOs. Each motor uses one PWM slice.
+// Both encoders use consecutive A/B GPIOs (decoded by PIO0). Each motor uses one
+// PWM slice driving one L298N channel: IA -> IN1/IN3, IA + 1 -> IN2/IN4, with
+// the board's ENA/ENB jumpers left on. GP23-25 and GP29 belong to the Wi-Fi chip.
 #define LEFT_ENCODER_A 0
 #define RIGHT_ENCODER_A 8
 #define LEFT_MOTOR_IA 16
@@ -53,5 +55,10 @@
 #define TURN_DUTY 0.08f
 #define IMU_PITCH_SIGN 1
 #define CONTROL_PERIOD_US 5000u
+
+// Glove link. The robot will not arm until it receives a press of this glove
+// button (0 = button 1). Glove data older than the timeout counts as no link.
+#define GLOVE_ARM_BUTTON 0
+#define GLOVE_TIMEOUT_US 300000u
 
 #endif

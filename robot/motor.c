@@ -27,6 +27,10 @@ void motor_init(void)
     init_pair(RIGHT_MOTOR_IA);
 }
 
+// L298N with ENA/ENB held high: PWM one input while the other stays low.
+// During the off part of each period both inputs are low, which the L298
+// treats as a brake. Drive/brake PWM gives a speed response closer to linear in
+// duty than drive/coast, which helps the balance loop.
 static void set_pair(uint ia, float duty)
 {
     uint16_t level = (uint16_t)(fminf(fabsf(duty), MAX_DUTY) * PWM_COUNTS);

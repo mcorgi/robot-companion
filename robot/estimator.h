@@ -4,8 +4,10 @@
 #include <stdint.h>
 
 typedef struct {
-    float pitch, roll, yaw, pitch_rate;
-    uint32_t received_us;
+    float pitch, roll, yaw;   // Degrees, from the BNO085 game rotation vector.
+    float pitch_rate;         // Degrees/second, from the BNO085 gyroscope.
+    uint32_t received_us;     // When the last orientation arrived.
+    uint32_t rate_us;         // When the last gyro reading arrived.
     bool valid;
 } attitude_t;
 

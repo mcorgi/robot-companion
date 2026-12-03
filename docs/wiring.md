@@ -1,127 +1,196 @@
-# Robot wiring for Pico 2 W
+# Wiring
 
-GP numbers are GPIO labels. Header pin numbers below count the physical pins on the board. Wire and measure the rails before inserting the Pico.
+Both boards are **Raspberry Pi Pico W**. "GPx" is the GPIO number printed on the board, and "pin" is the physical header pin (pin 1 is next to the USB connector, on the GP0 side). GP23, GP24, GP25 and GP29 are used inside the Pico W by the Wi-Fi chip, so nothing connects to them.
 
-## Power and motors
+Wire with all power disconnected. Check each supply with a multimeter before plugging in a Pico.
 
-The linked Zeee pack (B0D59Z6QS2) is a three-cell, 2200 mAh LiPo with a Deans T discharge connector. Its nominal voltage is 11.1 V and its fully charged voltage is 12.6 V (3 × 4.2 V). Size the regulator inputs for the fully charged pack. [Zeee pack specifications](https://zeeebattery.com/products/zeee-3s-lipo-battery-2200mah-11-1v-50c)
+- [Robot](#robot)
+- [Glove](#glove)
+- [Sensor checks](#sensor-checks)
 
-Feed the battery through the power switch to regulators rated for the full pack voltage. Use a regulated 5 V logic supply into Pico VSYS (header 39). When USB and battery can both be present, feed that external supply through a Schottky diode with its cathode toward VSYS, as shown in the board datasheet. Connect all logic, encoder, regulator, and driver grounds. Keep the high-current motor return path off the Pico ground traces. [Pico 2 W power supply design](https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf)
+## Robot
 
-**Keep raw pack voltage off the Pico and L9110.** Set the motor rail to a voltage supported by both the actual motor and the exact driver board. Check the driver's input-high threshold at that rail against Pico 3.3 V logic (use a level translator if required). Verify each channel can handle its motor's stall current at the chosen voltage and the converter can supply both motors during startup and reversal. For example, UMW's L9110S specifies a 6.5 V maximum operating supply. [UMW L9110S datasheet](https://www.umw-ic.com/static/pdf/f2a213d145a51e3881527fda7b72e52b.pdf)
+### Robot pin map
 
-The motor-family chart supplied for the Hapivida kit lists **24 V**, **0.04 A no-load** and **0.16 A rated** for every ratio shown. It lists **0.6 A locked-rotor at 24 V** for ratios 4.4:1 through 130:1. For 171:1 through 500:1, the chart warns against stalling or instantaneous reversal under load. The balancing controller can reverse the wheels on successive control updates. Identify the ratio before a loaded balance trial. The 3S pack and buck supply less than the chart's rated motor voltage, so the robot's available wheel speed and torque need checking on the chassis. [Purchased motor listing](https://www.amazon.com/dp/B0FH69RPWH)
+| Pico W   | Pin  | Connects to                             |
+| -------- | ---: | --------------------------------------- |
+| GP0      | 1    | Left encoder A (yellow)                 |
+| GP1      | 2    | Left encoder B (green)                  |
+| GP2      | 4    | VL53L0X SDA (I2C1)                      |
+| GP3      | 5    | VL53L0X SCL (I2C1)                      |
+| GP4      | 6    | BNO085 SDA (I2C0)                       |
+| GP5      | 7    | BNO085 SCL (I2C0)                       |
+| GP6      | 9    | BNO085 INT                              |
+| GP7      | 10   | BNO085 RST                              |
+| GP8      | 11   | Right encoder A (yellow)                |
+| GP9      | 12   | Right encoder B (green)                 |
+| GP10     | 14   | OLED CLK (SPI1 SCK)                     |
+| GP11     | 15   | OLED DIN (SPI1 TX)                      |
+| GP12     | 16   | OLED RST                                |
+| GP13     | 17   | OLED CS                                 |
+| GP14     | 19   | OLED DC                                 |
+| GP16     | 21   | L298N IN1 (left motor)                  |
+| GP17     | 22   | L298N IN2 (left motor)                  |
+| GP18     | 24   | L298N IN3 (right motor)                 |
+| GP19     | 25   | L298N IN4 (right motor)                 |
+| 3V3(OUT) | 36   | 3.3 V to all sensors, OLED and encoders |
+| VSYS     | 39   | 5 V from the buck, via Schottky diode   |
+| GND      | 38   | Common ground (any GND pin)             |
 
-| Device signal | Pico GPIO | Header pin |
-| --- | --- | --- |
-| Left driver IA / IB | GP16 / GP17 | 21 / 22 |
-| Right driver IA / IB | GP18 / GP19 | 24 / 25 |
+All pin numbers are also in [robot/config.h](../robot/config.h).
 
-Use one H-bridge channel per motor. Hold each driver input low during Pico reset with a pull-down if the driver board lacks one. Wire the harness by the colors in the supplied diagram.
+### Power
 
-| Harness wire | Left wheel | Right wheel |
-| --- | --- | --- |
-| Red, motor + | Left driver OA | Right driver OA |
-| White, motor − | Left driver OB | Right driver OB |
-| Blue, encoder + (3.3–5 V) | Pico 3V3(OUT), pin 36 | Same 3.3 V rail |
-| Black, encoder − | Common GND | Common GND |
-| Yellow, encoder A | GP0, pin 1 | GP8, pin 11 |
-| Green, encoder B | GP1, pin 2 | GP9, pin 12 |
+```text
+3S LiPo (11.1 V nominal, 12.6 V full)
+   |
+ power switch
+   |----------------------------> L298N "+12V" terminal (motor supply)
+   |
+   '--> buck converter set to 5.0 V --> Schottky diode --> Pico W VSYS (pin 39)
+                                       (cathode toward VSYS)
 
-Use 3.3 V for both encoders and any A/B pull-ups. White is a switched motor output. Keep it isolated from ground. Check wheel and encoder direction after mounting since the two wheels face opposite sides of the chassis.
-
-## Optional OLED
-
-Use the Waveshare 2.42-inch SSD1309 OLED in its factory-default **4-wire SPI** mode. These connections match the SPI pin assignments in Waveshare's Pico demo.
-
-| OLED label | OLED cable color | Pico 2 signal | Physical header pin |
-| --- | --- | --- | ---: |
-| VCC | Red | 3V3(OUT) | 36 |
-| GND | Black | GND | 38 or 13 |
-| DIN | Blue | GP11 (SPI1 TX / MOSI) | 15 |
-| CLK | Yellow | GP10 (SPI1 SCK) | 14 |
-| CS | Orange | GP13 | 17 |
-| DC | Green | GP14 | 19 |
-| RST | White | GP12 | 16 |
-
-The colors refer to the wires at the OLED's white connector. Follow the printed OLED labels if your cable uses different colors, and trace each wire through any jumper extensions.
-
-## Blank screen
-
-Build the display check with `cmake --build build --target oled_check` and copy `build/oled_check.uf2` to the Pico in BOOTSEL mode. The Pico's onboard LED pulses every two seconds. The OLED should alternate between a checkerboard and a fully lit screen. The check also appears as a USB serial device and prints `OLED check running` every two seconds.
-
-If both displays stay dark, unplug USB and disconnect the OLED. Put the bare Pico in BOOTSEL mode and look for the `RP2350` drive. If it appears, flash the display check while the OLED is disconnected and look for the blinking LED or a new COM port in Windows Device Manager.
-
-- If the LED pulses and the OLED stays dark, check for about 3.3 V across VCC and GND at the OLED connector. With power disconnected, check the remaining wiring against the header pin numbers above and confirm the module's selector resistors are in the SPI positions.
-- If the OLED lights up solid but the checkerboard is missing, the OLED is receiving commands. Check the DC connection on GP14, which switches the controller from commands to pixel data.
-
-Flash `build/robot.uf2` again to restore balancing firmware, or use the `eyes_demo` target for the original animation.
-
-[Waveshare Pico wiring](https://www.waveshare.com/wiki/2.42inch_OLED_Module#Working_with_Pico) · [Raspberry Pi Pico 2 pinout](https://pip-assets.raspberrypi.com/categories/1005-raspberry-pi-pico-2/documents/RP-008301-DS-1-Pico-2-Pinout.pdf)
-
-## Distance sensor wiring
-
-The linked ALAMSCN kit (B0DGL2P6XC) is listed as a two-pack of VL53L0X modules. Fit one front-facing module. Both start at the same I2C address, and the firmware uses a single range sensor. [Purchased sensor listing](https://www.amazon.com/dp/B0DGL2P6XC)
-
-The range driver expects a **VL53L0X** at 7-bit address 0x29 and checks its model ID. Confirm the marking on the purchased module and use a breakout rated for 3.3 V input and GPIO. Provide I2C pull-ups to 3.3 V if the breakout lacks them (typically 4.7 kΩ per line for short wiring). XSHUT must be high at the sensor's I/O voltage, normally through the breakout's own pull-up. Face the optical aperture forward with the path clear of the chassis.
-
-| Sensor label | Pico 2 signal | Physical header pin |
-| --- | --- | ---: |
-| VIN | 3V3(OUT) | 36 |
-| GND | GND | 3 or 38 |
-| SDA | GP2 (I2C1 SDA) | 4 |
-| SCL | GP3 (I2C1 SCL) | 5 |
-| XSHUT | Not connected | — |
-| GPIO1 | Not connected | — |
-
-### Distance sensor check
-
-Build the check with `cmake --build build --target distance_check` and copy `build/distance_check.uf2` to the Pico in BOOTSEL mode. Open the Pico's COM port in a serial monitor (any baud rate). The check waits for the monitor to connect, then prints an I2C scan, the model ID, and a distance reading about every 130 ms:
-
-```
-I2C scan on GP2 (SDA) / GP3 (SCL): 0x29
-Model ID 0xEE (expect 0xEE), revision 0x10
-Init: ok
-
-  152 mm  (status 11, 33 ms)
+Battery -, L298N GND, buck GND and Pico GND all join together.
 ```
 
-Hold a hand in front of the sensor and move it; the reading should follow within a few millimetres. With nothing within about 1.2 m, the check prints `out of range`.
+- **Set the buck to 5.0 V before connecting the Pico.** VSYS accepts 1.8–5.5 V.
+- The diode lets USB and the battery be connected at the same time without back-feeding each other. Without it, unplug USB before switching the battery on.
+- The battery's 12.6 V is within the L298N's 5–35 V supply range, so the motor supply needs no regulator.
+- The power switch is the emergency stop. It cuts the motors and, without USB, the Pico too.
 
-- If the scan finds nothing, check power and that SDA and SCL aren't swapped.
-- If the scan finds 0x29 but the model ID isn't 0xEE, the board may carry a VL53L1X, which this driver doesn't support. The check says so when it detects one.
+### L298N motor driver
 
-## IMU wiring
+| L298N            | Connects to                             |
+| ---------------- | --------------------------------------- |
+| +12V             | Battery + (after the power switch)      |
+| GND              | Common ground                           |
+| +5V              | Nothing (it's the board's 5 V output)   |
+| 5V-enable jumper | Leave fitted                            |
+| ENA, ENB jumpers | Leave fitted                            |
+| IN1, IN2         | GP16, GP17                              |
+| IN3, IN4         | GP18, GP19                              |
+| OUT1, OUT2       | Left motor: red to OUT1, white to OUT2  |
+| OUT3, OUT4       | Right motor: red to OUT3, white to OUT4 |
 
-The Adafruit BNO085 breakout runs in its default **I2C** mode at address **0x4A**, on its own bus (I2C0). Leave P0, P1 and DI unconnected so the board stays in I2C mode at that address.
+- The 5V-enable jumper powers the L298's logic from the 12 V input. Speed is set through IN1–IN4, so ENA and ENB stay enabled by their jumpers.
+- The L298N treats anything above 2.3 V as a logic high, so the Pico's 3.3 V outputs drive it directly.
+- The Pico's GPIOs default to pulled-low inputs at power-up and reset, so the motors stay off until the firmware starts.
+- The firmware runs 20 kHz PWM on one input of each pair while holding the other low.
+- The L298 loses about 2 V inside the chip, so the motors see at most about 10 V. `MAX_DUTY` in [robot/config.h](../robot/config.h) limits this further.
+- If a wheel spins the wrong way, swap that motor's two wires or change its `*_MOTOR_SIGN`.
 
-| Sensor label | Pico signal | Physical header pin |
-| --- | --- | ---: |
-| VIN | 3V3(OUT) | 36 |
-| GND | GND | 8 or 38 |
-| SDA | GP4 (I2C0 SDA) | 6 |
-| SCL | GP5 (I2C0 SCL) | 7 |
-| INT | GP6 | 9 |
-| RST | GP7 | 10 |
-| P0, P1, DI, CS, BT, 3Vo | Not connected | — |
+### Wheel encoders
 
-Mount the board rigidly with +Z up, +X forward and +Y pointing along the axle toward the left wheel. Check that tipping forward increases pitch before enabling motor power. If P0 was strapped high for UART-RVC, remove that strap and power-cycle the breakout for I2C operation.
+| Harness wire     | Left wheel       | Right wheel      |
+| ---------------- | ---------------- | ---------------- |
+| Blue, encoder +  | 3V3(OUT), pin 36 | 3V3(OUT), pin 36 |
+| Black, encoder − | GND              | GND              |
+| Yellow, A        | GP0 (pin 1)      | GP8 (pin 11)     |
+| Green, B         | GP1 (pin 2)      | GP9 (pin 12)     |
 
-INT and RST are optional but recommended: RST lets the Pico reset a stuck sensor, and INT tells it when data is waiting. If you leave either unwired, set `IMU_PIN_INT` or `IMU_PIN_RST` to `-1` in `robot/config.h`.
+Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V tolerant. A and B must be on consecutive GPIOs (A, then A + 1), because the PIO decoder reads them as a pair.
 
-### IMU check
+### BNO085 IMU (Adafruit breakout)
 
-Run **Tasks: Run Task → Flash IMU Check (imu_check)**, then open the Pico's COM port in a serial monitor. The check resets the sensor, prints its firmware parts, and then prints orientation, gyro and accelerometer readings 10 times a second:
+| Breakout                | Pico W                         |
+| ----------------------- | ------------------------------ |
+| VIN                     | 3V3(OUT), pin 36               |
+| GND                     | GND                            |
+| SDA                     | GP4 (pin 6)                    |
+| SCL                     | GP5 (pin 7)                    |
+| INT                     | GP6 (pin 9)                    |
+| RST                     | GP7 (pin 10)                   |
+| P0, P1, DI, CS, BT, 3Vo | Not connected (I2C mode, 0x4A) |
 
-```
-Init: ok
-  Part 10004148: version 3.2.13 build 6
-Reports enabled at 100 Hz
+- Mount it rigidly with +Z up, +X forward and +Y along the axle toward the left wheel.
+- INT and RST are recommended. If either is left unwired, set `IMU_PIN_INT` or `IMU_PIN_RST` to `-1` in [robot/config.h](../robot/config.h).
 
-roll    0.41  pitch   -1.20  yaw   12.30 deg | gyro   0.00   0.01  -0.00 rad/s | accel  -0.20   0.07   9.79 m/s^2
-```
+### VL53L0X distance sensor
 
-Lying flat, accel Z should read about 9.8 m/s² and roll and pitch near 0. Tilt the board and roll (about X) or pitch (about Y) should follow; the X and Y axes are printed on the breakout.
+| Breakout     | Pico W           |
+| ------------ | ---------------- |
+| VIN          | 3V3(OUT), pin 36 |
+| GND          | GND              |
+| SDA          | GP2 (pin 4)      |
+| SCL          | GP3 (pin 5)      |
+| XSHUT, GPIO1 | Not connected    |
 
-- If init says "no response at I2C address", check power and that SDA and SCL aren't swapped. Confirm DI is low for address 0x4A.
-- If it prints "No reports for 1 s", check the INT wire, or set `IMU_PIN_INT` to `-1`.
+- Face the sensor forward with a clear view.
+- It has its own I2C bus, separate from the BNO085.
+- Add 4.7 kΩ pull-ups to 3.3 V on SDA and SCL if the breakout lacks them.
+
+### Waveshare 2.42" OLED (SSD1309, 4-wire SPI)
+
+| OLED | Cable color | Pico W           |
+| ---- | ----------- | ---------------- |
+| VCC  | Red         | 3V3(OUT), pin 36 |
+| GND  | Black       | GND              |
+| DIN  | Blue        | GP11 (pin 15)    |
+| CLK  | Yellow      | GP10 (pin 14)    |
+| CS   | Orange      | GP13 (pin 17)    |
+| DC   | Green       | GP14 (pin 19)    |
+| RST  | White       | GP12 (pin 16)    |
+
+Use the module's factory-default SPI mode. If your cable colors differ, follow the labels printed on the OLED.
+
+## Glove
+
+### Glove pin map
+
+| Pico W   | Pin  | Connects to                                     |
+| -------- | ---: | ----------------------------------------------- |
+| GP4      | 6    | MPU6050 SDA (I2C0)                              |
+| GP5      | 7    | MPU6050 SCL (I2C0)                              |
+| GP6      | 9    | MPU6050 INT                                     |
+| GP10     | 14   | Button 1 (arms the robot)                       |
+| GP11     | 15   | Button 2                                        |
+| GP12     | 16   | Button 3                                        |
+| GP13     | 17   | Button 4                                        |
+| 3V3(OUT) | 36   | MPU6050 VCC                                     |
+| GND      | 38   | MPU6050 GND and all buttons (any GND pin works) |
+| VSYS     | 39   | Battery +, 1.8–5.5 V (when not on USB)          |
+
+All pin numbers are also in [glove/config.h](../glove/config.h).
+
+### MPU6050 (GY-521 style breakout)
+
+| Breakout | Pico W                            |
+| -------- | --------------------------------- |
+| VCC      | 3V3(OUT), pin 36                  |
+| GND      | GND                               |
+| SCL      | GP5 (pin 7)                       |
+| SDA      | GP4 (pin 6)                       |
+| INT      | GP6 (pin 9)                       |
+| AD0      | GND or unconnected (address 0x68) |
+| XDA, XCL | Not connected                     |
+
+Mount it flat and rigid on the back of the hand. The firmware measures the gyro's zero offset when the glove powers up, so keep the hand still for the first second.
+
+### Buttons
+
+Each button connects between its GPIO and GND. Don't add resistors: the firmware turns on the Pico's internal pull-ups, so a pin reads low while its button is pressed.
+
+### Glove power
+
+- **USB:** plug the Pico W into a USB power bank.
+- **Battery:** connect a single-cell LiPo (3.7 V) or 3×AA pack to VSYS (pin 39) and GND, through a switch.
+- If USB will also be plugged in while the battery is connected, add a Schottky diode in the battery lead (cathode toward VSYS).
+
+## Sensor checks
+
+Each check is a separate image for the robot, run with its VS Code task. Flash the robot again afterwards.
+
+- **Flash IMU Check (robot):**
+  - Expect `Init: ok`, then orientation, gyro and accel readings. Lying flat, accel Z is about 9.8 m/s².
+  - "no response": check power and SDA/SCL.
+  - "No reports for 1 s": check INT, or set `IMU_PIN_INT` to `-1`.
+- **Flash ToF Check (robot):**
+  - Expect an I2C scan showing `0x29`, `Model ID 0xEE`, then distances that follow your hand.
+  - An empty scan means a power or SDA/SCL problem.
+  - A different model ID means the board isn't a VL53L0X.
+- **Flash OLED Check (robot):**
+  - Expect the screen to alternate between a checkerboard and fully lit.
+  - Dark: check 3.3 V at the OLED.
+  - Lit with no checkerboard: check DC on GP14.
+
+The glove's own status line shows its IMU, orientation, buttons and link.

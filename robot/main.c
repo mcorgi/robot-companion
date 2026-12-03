@@ -15,18 +15,25 @@
 #include "estimator.h"
 #include "motor.h"
 #include "safety.h"
+#include "wireless.h"
+
+// Core 0 runs only the 5 ms balance loop. Core 1 owns everything slower or
+// interrupt-heavy: USB serial, the range sensor, the OLED and the Wi-Fi link.
 
 typedef struct {
     int mm;
     unsigned near_samples;
     uint32_t range_us, command_us;
     int command;
+    bool glove_fresh;        // A glove packet arrived within GLOVE_TIMEOUT_US.
+    glove_state_t glove;     // Latest glove data, for future glove commands.
+    uint32_t arm_events;     // Counts glove arm-button presses seen while linked.
 } inputs_t;
 
 typedef struct {
     robot_state_t state;
     motion_t motion;
-    bool imu_fresh;
+    bool imu_fresh, arm_requested;
     float pitch, roll, rate, target, duty;
     wheel_counts_t wheels;
 } telemetry_t;
@@ -36,9 +43,31 @@ static critical_section_t lock;
 static inputs_t inputs;
 static telemetry_t telemetry;
 
+// Turns glove arm-button presses into events. Presses made while the link was
+// down are ignored, so an old press can never arm the robot later.
+static void track_arm_presses(inputs_t *in, bool fresh)
+{
+    static bool have_baseline;
+    static uint8_t baseline;
+    const uint8_t presses = in->glove.presses[GLOVE_ARM_BUTTON];
+    if (!fresh) {
+        have_baseline = false;
+    } else if (!have_baseline) {
+        baseline = presses;
+        have_baseline = true;
+    } else if (presses != baseline) {
+        in->arm_events += (uint8_t)(presses - baseline);
+        baseline = presses;
+    }
+}
+
 static void peripherals(void)
 {
+    // Starting these here puts their interrupts on core 1.
+    stdio_init_all();
     display_init();
+    const bool radio = wireless_init();
+
     inputs_t in = {0};
     bool ranging = false;
     absolute_time_t retry = get_absolute_time();
@@ -73,13 +102,25 @@ static void peripherals(void)
             in.command_us = now;
         }
         if (now - in.command_us >= 1200000) in.command = 0;
+
+        in.glove_fresh = radio && wireless_glove_age(&in.glove) < GLOVE_TIMEOUT_US;
+        track_arm_presses(&in, in.glove_fresh);
+
         critical_section_enter_blocking(&lock);
         inputs = in;
         telemetry_t t = telemetry;
         critical_section_exit(&lock);
 
+        const int range_mm = now - in.range_us < 150000 ? in.mm : 0;
+        if (radio) {
+            const robot_status_t status = {.state = t.state, .armed = t.arm_requested,
+                                           .pitch_deg = t.pitch};
+            wireless_set_status(&status);
+        }
+
         if (now - last_frame >= 100000) {
             int height = t.state == BALANCING ? 40 : 8;
+            if (t.state == WAIT_UPRIGHT && t.arm_requested) height = 20;  // Armed, waiting.
             if (t.state == BALANCING && now / 100000 % 36 == 0) height = 4;
             if (t.state > BALANCING) height = 2;
             eyes_status(height, t.motion == TURN ? 8 : 0);
@@ -88,11 +129,13 @@ static void peripherals(void)
         if (now - last_print >= 250000) {
             static const char *const states[] = {"WAIT_UPRIGHT","BALANCING","FALLEN","IMU_LOST","LOOP_FAULT"};
             static const char *const motions[] = {"hold","back","turn"};
-            printf("%s imu=%s pitch=%.2f roll=%.2f rate=%.1f target=%.2f duty=%.3f "
-                   "left=%ld right=%ld range_mm=%d avoid=%s\n",
-                   states[t.state], t.imu_fresh ? "ok" : "stale", t.pitch, t.roll,
+            printf("%s%s imu=%s pitch=%.2f roll=%.2f rate=%.1f target=%.2f duty=%.3f "
+                   "left=%ld right=%ld range_mm=%d avoid=%s",
+                   states[t.state], t.state == WAIT_UPRIGHT && t.arm_requested ? "(armed)" : "",
+                   t.imu_fresh ? "ok" : "stale", t.pitch, t.roll,
                    t.rate, t.target, t.duty, (long)t.wheels.left, (long)t.wheels.right,
-                   now - in.range_us < 150000 ? in.mm : 0, motions[t.motion]);
+                   range_mm, motions[t.motion]);
+            printf(" glove=%s\n", !radio ? "wifi-failed" : in.glove_fresh ? "ok" : "none");
             last_print = now;
         }
         sleep_ms(5);
@@ -107,7 +150,7 @@ static int32_t count_delta(int32_t now, int32_t previous)
 int main(void)
 {
     motor_init();
-    stdio_init_all();
+    // Before core 1 starts Wi-Fi: the encoder program must claim PIO address 0.
     encoder_init();
     critical_section_init(&lock);
     multicore_launch_core1(peripherals);
@@ -118,6 +161,7 @@ int main(void)
     balance_t controller = {0};
     behavior_t behavior = {0};
     safety_t safety = {0};
+    uint32_t arm_events_seen = 0;
     if (watchdog_enable_caused_reboot()) safety.state = LOOP_FAULT;
     watchdog_enable(100, true);
     wheel_counts_t previous = encoder_counts();
@@ -147,15 +191,20 @@ int main(void)
         int32_t dl = count_delta(wheels.left, previous.left);
         int32_t dr = count_delta(wheels.right, previous.right);
         previous = wheels;
-        safety_step(&safety, now, fresh, &attitude, dl == 0 && dr == 0, late);
         critical_section_enter_blocking(&lock);
         inputs_t in = inputs;
         critical_section_exit(&lock);
+        const bool arm_press = in.arm_events != arm_events_seen;
+        arm_events_seen = in.arm_events;
+        safety_step(&safety, now, fresh, &attitude, dl == 0 && dr == 0, late, arm_press);
         if (safety.state == BALANCING) {
             uint32_t sample_time = time_us_32();
             int mm = sample_time - in.range_us < 150000 ? in.mm : 0;
             uint32_t cmd_age = sample_time - in.command_us;
             int cmd = in.command;
+            // Glove gestures will become movement commands here. Until then the
+            // glove only arms the robot, and losing the glove link leaves it
+            // balancing in place.
             if (cmd == 'x' && cmd_age < 400000) {
                 behavior.motion = HOLD;
                 behavior.responded = true;
@@ -185,7 +234,7 @@ int main(void)
             controller = (balance_t){0};
         }
         critical_section_enter_blocking(&lock);
-        telemetry = (telemetry_t){safety.state, behavior.motion, fresh,
+        telemetry = (telemetry_t){safety.state, behavior.motion, fresh, safety.arm_requested,
             attitude.pitch, attitude.roll, attitude.pitch_rate, controller.target_pitch,
             controller.duty, wheels};
         critical_section_exit(&lock);

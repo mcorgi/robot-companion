@@ -15,12 +15,37 @@ if (EXISTS "${picoVscode}")
 endif()
 # ====================================================================================
 
-set(PICO_BOARD pico2_w CACHE STRING "Target Pico board")
+# Both the robot and the glove are Pico W boards (RP2040), so one build folder
+# makes both images: build/robot.uf2 and build/glove.uf2.
+set(PICO_BOARD pico_w CACHE STRING "Board type")
+
 include(pico_sdk_import.cmake)
 
-project(robot C CXX ASM)
+project(robot_companion C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
+
+# ---- Glove ------------------------------------------------------------------
+add_executable(glove
+    glove/main.c
+    glove/imu.c
+    glove/buttons.c
+    glove/gesture.c
+    glove/wireless.c
+)
+target_include_directories(glove PRIVATE glove common)
+# Fixed address on the robot's network, so the robot needs no DHCP server.
+target_compile_definitions(glove PRIVATE
+    "CYW43_DEFAULT_IP_STA_ADDRESS=LWIP_MAKEU32(192, 168, 4, 2)"
+    "CYW43_DEFAULT_IP_STA_GATEWAY=LWIP_MAKEU32(192, 168, 4, 1)"
+    PICO_STDIO_USB_STDOUT_TIMEOUT_US=1000)
+target_link_libraries(glove PRIVATE pico_stdlib pico_cyw43_arch_lwip_threadsafe_background
+    hardware_i2c m)
+pico_enable_stdio_usb(glove 1)
+pico_enable_stdio_uart(glove 0)
+pico_add_extra_outputs(glove)
+
+# ---- Robot ------------------------------------------------------------------
 
 add_executable(robot
     robot/main.c
@@ -34,9 +59,13 @@ add_executable(robot
     robot/behavior.c
     robot/safety.c
     robot/distance.c
+    robot/wireless.c
 )
+target_include_directories(robot PRIVATE robot common)
+pico_generate_pio_header(robot ${CMAKE_CURRENT_LIST_DIR}/robot/quadrature_encoder.pio)
 target_link_libraries(robot PRIVATE pico_stdlib pico_multicore hardware_spi
-    hardware_i2c hardware_pwm hardware_watchdog m)
+    hardware_i2c hardware_pwm hardware_pio hardware_watchdog
+    pico_cyw43_arch_lwip_threadsafe_background m)
 # A connected terminal that stops reading must not delay range polling.
 target_compile_definitions(robot PRIVATE PICO_STDIO_USB_STDOUT_TIMEOUT_US=1000)
 pico_enable_stdio_usb(robot 1)
