@@ -361,3 +361,15 @@ Both images were confirmed to build. The change has not been tested on hardware.
 > is this good? can it change the positions fast enough? it needs to be able to balance
 
 **Output summary:** Forward moves took about 275 ms and landed within 1°. Reverse moves overshot by about 30°, then the motor sat at 0.5 duty without moving for up to 3 s. Claude traced this to reversing at speed: the current spike likely tripped the supply limit and dropped out the L298N. It made the test brake instead of reversing above 200°/s and suggested a 2 A supply limit.
+
+---
+
+## 20. Fix ringing in the position hold
+
+**Date:** 2026-12-07
+
+**Prompt** (with the serial log):
+
+> jittering
+
+**Output summary:** Blocking reverse drive above 200°/s removed active braking, so moves overshot by about 30° and rang for about 800 ms. Claude replaced it with a current limit based on back-EMF (3,200°/s per unit duty, from the sweep). Braking is allowed, but motor current stays within a 0.5-duty start from rest.
