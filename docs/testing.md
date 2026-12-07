@@ -16,7 +16,7 @@ pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 left_ticks=0 right
 2. **Encoders:**
    - Turn each wheel forward one revolution by hand. Only that wheel's count should increase.
    - If it decreases, swap that encoder's yellow and green wires, or change its `*_ENCODER_SIGN`.
-   - One wheel turn is `COUNTS_PER_WHEEL_TURN` counts (612 measured, about 13.9:1 gearing).
+   - One wheel turn is `COUNTS_PER_WHEEL_TURN` counts (684 measured, about 15.5:1 gearing).
 3. **Range:** `range_mm` should follow a target 100–300 mm in front of the sensor.
 4. **Glove:** Power the glove for the arming test. Its own serial monitor shows `link=ok` when linked.
 

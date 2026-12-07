@@ -310,4 +310,4 @@ Both images were confirmed to build. The change has not been tested on hardware.
 
 > this is after 10 full turns (with the serial log)
 
-**Output summary:** Claude listed the hand test: rewire the encoder to GP2/GP3, zero the count, turn the output shaft 10 times. The log showed 5,887 counts, or 589 per turn, which is about 13.4:1 gearing and agrees with the sweep's top speed. Claude set `COUNTS_PER_WHEEL_TURN` to 589, then to 612 after a more careful 10-turn count (6,118).
+**Output summary:** Claude listed the hand test: rewire the encoder to GP2/GP3, zero the count, turn the output shaft 10 times. The log showed 5,887 counts, or 589 per turn, which is about 13.4:1 gearing and agrees with the sweep's top speed. Claude set `COUNTS_PER_WHEEL_TURN` to 589, then to 684 after two careful 10-turn counts agreed (6,790 and 6,840).
