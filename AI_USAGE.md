@@ -304,10 +304,36 @@ Both images were confirmed to build. The change has not been tested on hardware.
 
 **Date:** 2026-12-07
 
-**Prompts:**
+**Prompts** (each hand-count sent with a serial log or screenshot):
 
 > ok, tell me exactly what I need to do for you to be able to get wheel RPM
 
-> this is after 10 full turns (with the serial log)
+> this is after 10 full turns
 
-**Output summary:** Claude listed the hand test: rewire the encoder to GP2/GP3, zero the count, turn the output shaft 10 times. The log showed 5,887 counts, or 589 per turn, which is about 13.4:1 gearing and agrees with the sweep's top speed. Claude set `COUNTS_PER_WHEEL_TURN` to 589, then to 684 after two careful 10-turn counts agreed (6,790 and 6,840).
+> is the ratio closest to 9:6:1? is there a better way for me to confirm RPM?
+
+> can we run the control loop without knowing this exactly?
+
+> ok we don't have to have the exact distance, so that's fine, so does the gear ratio matter for you? if it's not too accurate?
+
+> this is 10 full turns exactly
+
+> this was 10 turns, why is it showing 11.1
+
+> it went to the same number again this was definitely 10 turns i want you to tune it so when i turn 10 times it actually turns the wheel 10 times. if you are refusing, tell me why
+
+> seems quite accurate
+
+**Output summary:** Claude described the hand test: zero the count, then turn the output shaft 10 times. It suggested slow-motion video to confirm RPM. It explained that the balance loop works in raw counts, so the ratio only affects test printouts. Early counts gave 589 and 612 per turn. Two careful runs agreed (6,790 and 6,840), so Claude set `COUNTS_PER_WHEEL_TURN` to 684, about 15.5:1 rather than the listed 9.6:1. A check run read 9.89 turns for 10.
+
+---
+
+## 17. Push and update docs
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> great! push and also make sure to update any stale documentation and ai_usage, again remember clarity and CONCISEness
+
+**Output summary:** Claude found no stale docs, updated this log and pushed.
