@@ -16,14 +16,15 @@ static bool reserved_address(uint8_t address)
 
 static void scan_bus(void)
 {
-    printf("I2C scan on GP%d (SDA) / GP%d (SCL):", DISTANCE_PIN_SDA, DISTANCE_PIN_SCL);
+    printf("I2C scan after init on GP%d (SDA) / GP%d (SCL) at %u kHz:",
+           DISTANCE_PIN_SDA, DISTANCE_PIN_SCL, DISTANCE_I2C_HZ / 1000u);
     int found = 0;
     for (uint8_t address = 0; address < 0x80; ++address) {
         if (reserved_address(address)) {
             continue;
         }
         uint8_t dummy;
-        if (i2c_read_timeout_us(DISTANCE_I2C, address, &dummy, 1, false, 5000) >= 0) {
+        if (i2c_read_timeout_us(DISTANCE_I2C, address, &dummy, 1, false, 5000) == 1) {
             printf(" 0x%02X", address);
             ++found;
         }
@@ -47,28 +48,59 @@ static void print_hints(distance_status_t status)
 {
     switch (status) {
     case DISTANCE_ERR_NO_ACK:
-        puts("  Check: VIN to 3V3(OUT), GND, SDA to GP2 (pin 4), SCL to GP3 (pin 5).");
-        puts("  SDA and SCL swapped is the most common cause. XSHUT must be unconnected or high.");
+        puts("  Measure the supply at the breakout and check common ground. Check XSHUT is not held low.");
+        printf("  Trace SDA to GP%d and SCL to GP%d. Check both idle high at Pico logic level.\n",
+               DISTANCE_PIN_SDA, DISTANCE_PIN_SCL);
         break;
     case DISTANCE_ERR_WRONG_ID:
         check_for_vl53l1x();
         break;
+    case DISTANCE_ERR_VHV_TIMEOUT:
+    case DISTANCE_ERR_PHASE_TIMEOUT:
+        puts("  No ready flag within 500 ms. Check the supply at the sensor during calibration.");
+        break;
+    case DISTANCE_ERR_VHV_I2C:
+    case DISTANCE_ERR_PHASE_I2C:
+    case DISTANCE_ERR_I2C:
+        puts("  A register transfer failed. Check sensor power, ground, SDA/SCL connections and pull-ups.");
+        break;
     default:
-        puts("  The sensor answered but setup failed. Power-cycle the sensor and try again.");
         break;
     }
+}
+
+static void check_calibration_registers(distance_status_t status)
+{
+    const bool vhv = status == DISTANCE_ERR_VHV_TIMEOUT || status == DISTANCE_ERR_VHV_I2C;
+    const bool phase = status == DISTANCE_ERR_PHASE_TIMEOUT || status == DISTANCE_ERR_PHASE_I2C;
+    if (!vhv && !phase) return;
+
+    // A later model-ID read alone cannot show whether the sensor kept its setup.
+    sleep_ms(25);
+    const uint8_t regs[] = {0x01, 0x13};  // Sequence selection and interrupt status.
+    uint8_t values[2];
+    for (unsigned i = 0; i < 2; ++i) {
+        if (i2c_write_timeout_us(DISTANCE_I2C, DISTANCE_I2C_ADDRESS, &regs[i], 1, true, 10000) != 1 ||
+            i2c_read_timeout_us(DISTANCE_I2C, DISTANCE_I2C_ADDRESS, &values[i], 1, false, 10000) != 1) {
+            printf("After failure: register 0x%02X still unreadable\n", regs[i]);
+            return;
+        }
+    }
+    printf("After failure: sequence=0x%02X (requested 0x%02X), status=0x%02X\n",
+           values[0], vhv ? 0x01 : 0x02, values[1]);
 }
 
 static distance_status_t bring_up(void)
 {
     const distance_status_t status = distance_init();  // Also configures the I2C pins.
+    printf("Init: %s\n", distance_status_name(status));
+    check_calibration_registers(status);
     scan_bus();
 
     uint8_t model_id, revision_id;
     if (distance_read_model_id(&model_id, &revision_id)) {
         printf("Model ID 0x%02X (expect 0xEE), revision 0x%02X\n", model_id, revision_id);
     }
-    printf("Init: %s\n", distance_status_name(status));
     if (status != DISTANCE_OK) {
         print_hints(status);
     }
