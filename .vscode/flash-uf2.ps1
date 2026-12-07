@@ -3,7 +3,7 @@
 # glove's Pico W. Connect only the board you are flashing. -BuildOnly skips flashing.
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('robot', 'glove', 'imu_check', 'distance_check', 'oled_check', 'eyes_demo')]
+    [ValidateSet('robot', 'glove', 'imu_check', 'distance_check', 'oled_check', 'motor_check', 'motor_sweep', 'eyes_demo')]
     [string]$Target,
     [switch]$BuildOnly
 )

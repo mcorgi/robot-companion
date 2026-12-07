@@ -61,6 +61,26 @@
             "group": "test",
             "presentation": { "reveal": "always", "panel": "dedicated" },
             "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Flash Motor + Encoder Check (robot)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "motor_check"],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Flash Motor Duty Sweep (robot)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "motor_sweep"],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
         }
     ]
 }

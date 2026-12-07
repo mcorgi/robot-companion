@@ -98,6 +98,31 @@ pico_enable_stdio_usb(distance_check 1)
 pico_enable_stdio_uart(distance_check 0)
 pico_add_extra_outputs(distance_check)
 
+add_executable(motor_check EXCLUDE_FROM_ALL
+    robot/motor_check.c
+    robot/motor.c
+    robot/encoder.c
+)
+target_include_directories(motor_check PRIVATE robot)
+pico_generate_pio_header(motor_check ${CMAKE_CURRENT_LIST_DIR}/robot/quadrature_encoder.pio)
+target_link_libraries(motor_check PRIVATE pico_stdlib hardware_pwm hardware_pio m)
+pico_enable_stdio_usb(motor_check 1)
+pico_enable_stdio_uart(motor_check 0)
+pico_add_extra_outputs(motor_check)
+
+add_executable(motor_sweep EXCLUDE_FROM_ALL
+    robot/motor_sweep.c
+    robot/motor.c
+    robot/encoder.c
+)
+target_include_directories(motor_sweep PRIVATE robot)
+pico_generate_pio_header(motor_sweep ${CMAKE_CURRENT_LIST_DIR}/robot/quadrature_encoder.pio)
+target_compile_definitions(motor_sweep PRIVATE MAX_DUTY=1.0f)
+target_link_libraries(motor_sweep PRIVATE pico_stdlib hardware_pwm hardware_pio m)
+pico_enable_stdio_usb(motor_sweep 1)
+pico_enable_stdio_uart(motor_sweep 0)
+pico_add_extra_outputs(motor_sweep)
+
 add_executable(imu_check EXCLUDE_FROM_ALL
     robot/imu_check.c
     robot/imu.c

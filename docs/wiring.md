@@ -202,5 +202,11 @@ Each check is a separate image for the robot, run with its VS Code task. Flash t
   - Expect the screen to alternate between a checkerboard and fully lit.
   - Dark: check 3.3 V at the OLED.
   - Lit with no checkerboard: check DC on GP14.
+- **Flash Motor + Encoder Check (robot):**
+  - Starts with the motors stopped and prints both wheels' counts five times per second. Turn each wheel by hand: only its count moves, and forward counts up.
+  - In the serial monitor, `l`/`L`, `r`/`R` and `b`/`B` drive left, right or both forward/reverse for 3 s. Space stops, `+`/`-` change duty, `z` zeroes counts.
+  - Count frozen at 0: check the encoder's blue (3V3) and black (GND), then yellow and green on the right GPIOs.
+  - Count jumps back and forth by 1 without moving: A and B are on the wrong pins, or one of them is disconnected.
+  - No motor movement: check the motor supply, the common ground, and the ENA/ENB jumpers.
 
 The glove's own status line shows its IMU, orientation, buttons and link.

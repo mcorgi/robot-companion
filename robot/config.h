@@ -38,6 +38,12 @@
 #define IMU_PIN_RST 21  // Active low reset.
 #define IMU_PIN_WAKE 22 // Breakout P0: PS0 strap at reset, then active low wake.
 
+// JGA25-371, 500 RPM version: 11-line encoder on the motor shaft (44 counts per
+// motor turn after 4x decoding) and a 9.6:1 gearbox.
+#define COUNTS_PER_MOTOR_TURN 44.0f
+#define GEAR_RATIO 9.6f
+#define COUNTS_PER_WHEEL_TURN (COUNTS_PER_MOTOR_TURN * GEAR_RATIO)
+
 // Positive wheel counts and positive motor duty mean chassis-forward.
 #define LEFT_ENCODER_SIGN 1
 #define RIGHT_ENCODER_SIGN 1
@@ -52,7 +58,9 @@
 #define SPEED_KI 0.0008f
 #define POSITION_KP 0.8f
 #define UPRIGHT_TRIM_DEG 0.0f
+#ifndef MAX_DUTY  // The motor_sweep bench test overrides this to 1.0.
 #define MAX_DUTY 0.55f
+#endif
 #define MAX_LEAN_DEG 4.0f
 #define MAX_SPEED_CPS 200.0f
 #define TURN_DUTY 0.08f
