@@ -297,3 +297,17 @@ Both images were confirmed to build. The change has not been tested on hardware.
 > i don't have the wheel attached right now, that's probably why, and also pull and push and help me solve this merge conflict, and make sure to update AI_usage and README and any stale documentaiton, fiollow the spacing conventions and always be CONCISE and clear, with emphasis on conciseness since you tend to  spit out long docs ngl
 
 **Output summary:** Claude committed the motor tests, then pulled. The pull merged without conflicts; the incoming commit moved the left encoder to GP2/GP3. Claude updated the README file tree, the motor test notes in `docs/wiring.md`, the encoder note in `docs/testing.md` and this log, then pushed.
+
+---
+
+## 16. Measure counts per wheel turn
+
+**Date:** 2026-12-07
+
+**Prompts:**
+
+> ok, tell me exactly what I need to do for you to be able to get wheel RPM
+
+> this is after 10 full turns (with the serial log)
+
+**Output summary:** Claude listed the hand test: rewire the encoder to GP2/GP3, zero the count, turn the output shaft 10 times. The log showed 5,887 counts, or 589 per turn, which is about 13.4:1 gearing and agrees with the sweep's top speed. Claude set `COUNTS_PER_WHEEL_TURN` to 589 in `robot/config.h`.
