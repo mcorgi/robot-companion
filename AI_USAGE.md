@@ -373,3 +373,21 @@ Both images were confirmed to build. The change has not been tested on hardware.
 > jittering
 
 **Output summary:** Blocking reverse drive above 200°/s removed active braking, so moves overshot by about 30° and rang for about 800 ms. Claude replaced it with a current limit based on back-EMF (3,200°/s per unit duty, from the sweep). Braking is allowed, but motor current stays within a 0.5-duty start from rest.
+
+---
+
+## 21. Is it ready for the robot?
+
+**Date:** 2026-12-07
+
+**Prompts:**
+
+> is there any way to verify if htis is strong enough to balance the robot
+
+> let's say it's a kilogram
+
+> have we validated this enough to put it on robot, we have been bench testing just the omtor
+
+> it's because the supply wasn't outputting lol
+
+**Output summary:** For a 1 kg robot on 65 mm wheels, Claude estimated 0.29–0.43 kg·cm per wheel to recover from a 10–15° lean. At `MAX_DUTY` 0.55 that is marginal; at 0.85 there is about 1.5–2.5× margin. It proposed a scale-based stall torque test. Before mounting, it listed the remaining checks: the stalls (later traced to the bench supply not outputting), the right motor, and both motors together.
