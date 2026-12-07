@@ -1,6 +1,6 @@
 # First power and PID tuning
 
-Do steps 1–2 with the **motor supply disconnected** and the robot on USB. The robot prints sensor readings four times per second, even with the glove off. A missing or stale IMU or range reading appears as `nan`.
+Do steps 1–2 on USB with the battery on (it powers the sensors) and the wheels off the ground. The motors stay off until the robot is armed. The robot prints sensor readings four times per second, even with the glove off. A missing or stale IMU or range reading appears as `nan`.
 
 ```text
 pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 left_ticks=0 right_ticks=0 range_mm=245
@@ -36,16 +36,15 @@ Faults latch until the Pico restarts:
 
 ## 3. Check motor direction
 
-1. Connect the motor supply.
-2. With the wheels off the ground, arm with the glove.
-3. Tilt the top forward. **Both wheels must drive forward to catch the fall.** Repeat backward.
-4. If a wheel goes the wrong way, swap its motor wires at the L298N or change its `*_MOTOR_SIGN`.
+1. With the wheels off the ground, arm with the glove.
+2. Tilt the top forward. **Both wheels must drive forward to catch the fall.** Repeat backward.
+3. If a wheel goes the wrong way, swap its motor wires at the L298N or change its `*_MOTOR_SIGN`.
 
 Restart the Pico between checks.
 
 ## 4. Tune on the floor
 
-Edit [robot/config.h](../robot/config.h) and flash the robot after each change. Use a loose tether, and keep the power switch in reach.
+Edit [robot/config.h](../robot/config.h) and flash the robot after each change. Use a loose tether, and keep the battery connector in reach.
 
 1. Set `SPEED_KP`, `SPEED_KI`, `POSITION_KP` and `ANGLE_KI` to 0, so you tune the angle loop on its own.
 2. Raise `ANGLE_KP` in small steps until it catches a small lean. Then raise `ANGLE_KD` to damp rocking.

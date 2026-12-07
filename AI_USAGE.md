@@ -403,3 +403,46 @@ Both images were confirmed to build. The change has not been tested on hardware.
 > good?
 
 **Output summary:** After the restart, every move in both directions settled in 290–300 ms within ±1.1°, with no overshoot or stalls. The ringing and stall earlier in the log came before the restart.
+
+---
+
+## 23. Battery choice
+
+**Date:** 2026-12-07
+
+**Prompts** (the second with a battery listing screenshot):
+
+> is a 12V 2.2 A battery enough? we only drawing 120 mA max on the power supply rn
+
+> (Zeee 3S 2200mAh 50C LiPo listing)
+
+**Output summary:** Claude explained that the 120 mA bench reading leaves out start-up spikes; the robot may peak at 2–3 A. The 50C pack can supply 110 A and should run about 2 hours. It recommended a 5 A inline fuse, stopping at 10.5 V with a LiPo alarm, and charging only with a balance charger.
+
+---
+
+## 24. Full robot wiring guide
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> ok I'm about to start assembly give me the full entire wiring guide for the robot, there's input/output from a buck, that takes in 12 V to step down to 3.3 to power sensors, and motor drive L29N has 5 V LDO to power the pico, and the battery also goes directly to motor driver, and there's TOF and IMU and screen and Pico and motors and motor driver and buck, am i missing anything? update the wiring diagram and all documentation make it as clear as possible, also update the AI_usage.MD, and then defer to me so I can look it over and also commit and push, extra emphasis on making the wiring as clear as possible
+
+**Output summary:** Claude rewrote the robot section of `docs/wiring.md` for the new power layout:
+- The battery feeds the L298N and the buck through a fuse and switch.
+- The L298N's 5 V regulator feeds Pico VSYS through a Schottky diode.
+- The buck makes 3.3 V for the IMU, ToF, OLED and encoders. Pico 3V3(OUT) is unused.
+
+It added a parts checklist, a power diagram, a step-by-step first power-up, and updated every device table. `docs/testing.md` now says the battery must be on for sensor checks, since it powers the sensors.
+
+---
+
+## 25. Simplify the power wiring
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> forget the fuse and the power switch, and why do  Ineed schottky diode between L298N 5 V and pico vsys? fade the LiPo alarm, and also why do I need the capacitors?
+
+**Output summary:** Claude removed the fuse, switch and LiPo alarm, and unplugging the battery became the stop. The Pico W already has a diode between USB and VSYS. The extra diode only stops USB from back-feeding the L298N's regulator when the battery is off, so it became optional with a rule to connect the battery before USB. The capacitors suppress motor noise and current spikes; they are now optional, to add if the Pico resets or sensors glitch. `README.md` and `docs/testing.md` were updated to match.

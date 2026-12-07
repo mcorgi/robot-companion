@@ -38,10 +38,10 @@ The Wi-Fi name and password are in [common/protocol.h](common/protocol.h). Flash
    - **Off:** searching for the robot's Wi-Fi.
    - **Blinking:** joined, but the robot isn't replying.
    - **Solid:** linked.
-2. **Switch on the robot.** Its LED turns on when its network is up, and the eyes are slits (motors off).
+2. **Connect the robot's battery.** Its LED turns on when its network is up, and the eyes are slits (motors off).
 3. **Press glove button 1.** The eyes open halfway, meaning it's armed.
 4. **Hold the robot upright and still for 2 seconds.** The eyes open fully and it starts balancing.
-5. **To stop, switch off the robot's power.**
+5. **To stop, unplug the robot's battery.**
    - Tipping past 32°, losing the IMU or a late control loop cuts the motors. These faults stay latched until the robot is power-cycled.
    - If the glove link drops while balancing, the robot keeps balancing in place.
 
