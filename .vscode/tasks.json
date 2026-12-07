@@ -81,6 +81,16 @@
             "group": "test",
             "presentation": { "reveal": "always", "panel": "dedicated" },
             "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Flash Motor Position Hold (robot)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "motor_position"],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
         }
     ]
 }

@@ -211,5 +211,8 @@ Each check is a separate image for the robot, run with its VS Code task. Flash t
 - **Flash Motor Duty Sweep (robot):**
   - Wheels off the ground. Set the bench supply to 1 A (never over 2 A per motor).
   - After 5 s, steps each motor 0.05 to 1.00 duty both ways and prints CSV plus a linear fit. A motor that never turns is skipped.
+- **Flash Motor Position Hold (robot):**
+  - Left motor only. Power-up position is 0°; it moves the output shaft to 90° and 270°, holding each for 3 s.
+  - Prints angle, error and duty, plus the settle time per move. Gains are at the top of `robot/motor_position.c`.
 
 The glove's own status line shows its IMU, orientation, buttons and link.

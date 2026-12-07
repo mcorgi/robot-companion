@@ -337,3 +337,15 @@ Both images were confirmed to build. The change has not been tested on hardware.
 > great! push and also make sure to update any stale documentation and ai_usage, again remember clarity and CONCISEness
 
 **Output summary:** Claude found no stale docs, updated this log and pushed.
+
+---
+
+## 18. Shaft angle hold
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> i want you to be able to run a control loop where it turns to 90 degrees and holds, and 270 degrees and holds, like mechanical angle
+
+**Output summary:** Claude added `robot/motor_position.c` with the **Flash Motor Position Hold (robot)** task. A 1 kHz PD loop with a friction offset moves the left output shaft between 90° and 270°, holding each for 3 s, and prints angle, error, duty and settle time.

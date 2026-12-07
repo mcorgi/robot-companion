@@ -124,6 +124,18 @@ pico_enable_stdio_usb(motor_sweep 1)
 pico_enable_stdio_uart(motor_sweep 0)
 pico_add_extra_outputs(motor_sweep)
 
+add_executable(motor_position EXCLUDE_FROM_ALL
+    robot/motor_position.c
+    robot/motor.c
+    robot/encoder.c
+)
+target_include_directories(motor_position PRIVATE robot)
+pico_generate_pio_header(motor_position ${CMAKE_CURRENT_LIST_DIR}/robot/quadrature_encoder.pio)
+target_link_libraries(motor_position PRIVATE pico_stdlib hardware_pwm hardware_pio m)
+pico_enable_stdio_usb(motor_position 1)
+pico_enable_stdio_uart(motor_position 0)
+pico_add_extra_outputs(motor_position)
+
 add_executable(imu_check EXCLUDE_FROM_ALL
     robot/imu_check.c
     robot/imu.c
