@@ -241,3 +241,59 @@ Both images were confirmed to build. The change has not been tested on hardware.
 - Labelled each driver's bus (SPI0, SPI1, I2C1) in the README file tree.
 - Added a pointer from `imu=stale` to the IMU check in `docs/testing.md`.
 - Added entries 10 and 11 to this log.
+
+---
+
+## 12. Motor and encoder bench test
+
+**Date:** 2026-12-07
+
+**Prompt** (with the motor's wire-colour pinout):
+
+> ok, I'm testing motor spin right now, tell me what pins to connect, let me test encoder first and then spinning the motor here, pinout is here, make a new test task for testing encoder and then spinning and motor and also, tell me if you need any more data, in1 and in2, we are using l298N motor driver
+
+**Output summary:** Claude gave the encoder and L298N wiring and added `robot/motor_check.c` with the **Flash Motor + Encoder Check (robot)** task. It prints wheel counts and drives each motor from serial keys, stopping after 3 s.
+
+---
+
+## 13. Wiring recap and serial input fixes
+
+**Date:** 2026-12-07
+
+**Prompts:**
+
+> there should be two pwm outputs, and two inputs for encoder, and the motors are 12 V using power supply, encoder powered by 3.3v on pico, and then tell me what to wire
+
+> not spinning but encoder works
+
+> it's already set to text,
+
+**Output summary:** Claude restated the wiring for one motor. It made the check ignore line endings and echo each key received. It traced the stop to the serial monitor sending byte `0x03` (Ctrl+C in terminal mode) instead of a letter.
+
+---
+
+## 14. Duty sweep, current limit and gear ratio
+
+**Date:** 2026-12-07
+
+**Prompts:**
+
+> sweep the full duty cycle range (if it's safe) in both direcitons, tell me what current limit to use, and also run a control loop, ill paste in serial monitor to confirm it's a linear relationship, and also help me convert from the electrical to mechanical turns, do you need to know how mnay poles it is or do you know?
+
+> wait we're only using one of the motors right now lol
+
+> wait why cap at 0.55? also here is the ratio
+
+**Output summary:** Claude added `robot/motor_sweep.c` with the **Flash Motor Duty Sweep (robot)** task. It ramps each motor from 0.05 to 1.00 duty both ways, built with `MAX_DUTY=1.0`, and prints CSV and a linear fit. It skips a motor that never turns. It recommended a 1 A supply limit, never over 2 A per motor. The data was linear (R² 0.999) with a deadband of about 0.16 duty. The encoder's 11 pulses are per motor-shaft turn, so no pole count is needed. Claude added the 9.6:1 gear ratio as `GEAR_RATIO` in `robot/config.h`. It explained that `MAX_DUTY` 0.55 is a cautious tuning cap that limits L298N reversal current, and suggested 0.8–0.9 once the robot balances.
+
+---
+
+## 15. Merge and documentation update
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> i don't have the wheel attached right now, that's probably why, and also pull and push and help me solve this merge conflict, and make sure to update AI_usage and README and any stale documentaiton, fiollow the spacing conventions and always be CONCISE and clear, with emphasis on conciseness since you tend to  spit out long docs ngl
+
+**Output summary:** Claude committed the motor tests, then pulled. The pull merged without conflicts; the incoming commit moved the left encoder to GP2/GP3. Claude updated the README file tree, the motor test notes in `docs/wiring.md`, the encoder note in `docs/testing.md` and this log, then pushed.

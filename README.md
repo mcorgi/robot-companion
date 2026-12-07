@@ -70,7 +70,7 @@ robot-companion/
 │   ├── display.c/.h       SSD1309 OLED driver (SPI1, framebuffer)
 │   ├── eyes.c/.h          Eye drawings
 │   ├── wireless.c/.h      Wi-Fi access point and UDP link to the glove
-│   └── *_check.c, eyes_demo.c  Standalone diagnostic images
+│   └── *_check.c, motor_sweep.c, eyes_demo.c  Standalone test images
 ├── glove/                 Glove firmware -> build/glove.uf2
 │   ├── main.c             Entry point and main loop
 │   ├── config.h           Glove pins and timing

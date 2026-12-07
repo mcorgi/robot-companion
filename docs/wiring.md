@@ -204,10 +204,12 @@ Each check is a separate image for the robot, run with its VS Code task. Flash t
   - Dark: check 3.3 V at the OLED.
   - Lit with no checkerboard: check DC on GP14.
 - **Flash Motor + Encoder Check (robot):**
-  - Starts with the motors stopped and prints both wheels' counts five times per second. Turn each wheel by hand: only its count moves, and forward counts up.
-  - In the serial monitor, `l`/`L`, `r`/`R` and `b`/`B` drive left, right or both forward/reverse for 3 s. Space stops, `+`/`-` change duty, `z` zeroes counts.
-  - Count frozen at 0: check the encoder's blue (3V3) and black (GND), then yellow and green on the right GPIOs.
-  - Count jumps back and forth by 1 without moving: A and B are on the wrong pins, or one of them is disconnected.
-  - No motor movement: check the motor supply, the common ground, and the ENA/ENB jumpers.
+  - Motors start stopped. Turn each wheel by hand: only its count moves, and forward counts up.
+  - Send `l`/`L`, `r`/`R` or `b`/`B` (text, not hex) to drive left, right or both forward/reverse for 3 s. Space stops, `+`/`-` change duty, `z` zeroes counts.
+  - Count stuck at 0: check encoder 3V3, GND, then A/B pins. Count jitters by 1: A or B is miswired.
+  - Duty shown but no motion: check the 12 V supply, common ground and ENA/ENB jumpers.
+- **Flash Motor Duty Sweep (robot):**
+  - Wheels off the ground. Set the bench supply to 1 A (never over 2 A per motor).
+  - After 5 s, steps each motor 0.05 to 1.00 duty both ways and prints CSV plus a linear fit. A motor that never turns is skipped.
 
 The glove's own status line shows its IMU, orientation, buttons and link.
