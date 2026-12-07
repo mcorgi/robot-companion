@@ -349,3 +349,15 @@ Both images were confirmed to build. The change has not been tested on hardware.
 > i want you to be able to run a control loop where it turns to 90 degrees and holds, and 270 degrees and holds, like mechanical angle
 
 **Output summary:** Claude added `robot/motor_position.c` with the **Flash Motor Position Hold (robot)** task. A 1 kHz PD loop with a friction offset moves the left output shaft between 90° and 270°, holding each for 3 s, and prints angle, error, duty and settle time.
+
+---
+
+## 19. Review the position hold run
+
+**Date:** 2026-12-07
+
+**Prompt** (with the serial log):
+
+> is this good? can it change the positions fast enough? it needs to be able to balance
+
+**Output summary:** Forward moves took about 275 ms and landed within 1°. Reverse moves overshot by about 30°, then the motor sat at 0.5 duty without moving for up to 3 s. Claude traced this to reversing at speed: the current spike likely tripped the supply limit and dropped out the L298N. It made the test brake instead of reversing above 200°/s and suggested a 2 A supply limit.

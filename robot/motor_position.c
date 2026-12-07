@@ -15,6 +15,7 @@
 #define FRICTION 0.15f   // duty added in the direction of the error
 #define TOLERANCE 1.5f   // deg; inside this the motor brakes instead of hunting
 #define DUTY_LIMIT 0.5f
+#define PLUG_SPEED 200.0f  // deg/s; above this, never drive against the motion
 enum { PERIOD_US = 1000, HOLD_MS = 3000, PRINT_MS = 100 };
 
 static const float targets[] = {90.0f, 270.0f};
@@ -64,6 +65,9 @@ int main(void)
         if (fabsf(error) > TOLERANCE) {
             duty = KP * error - KD * speed + copysignf(FRICTION, error);
             duty = fmaxf(-DUTY_LIMIT, fminf(DUTY_LIMIT, duty));
+            // Reversing at speed draws a current spike that can trip the
+            // supply and drop out the L298N. Brake (duty 0) until it slows.
+            if (duty * speed < 0 && fabsf(speed) > PLUG_SPEED) duty = 0;
         } else if (!settled && fabsf(speed) < 20.0f) {
             settled = true;
             printf("settled at %.1f deg in %lu ms\n", angle,
