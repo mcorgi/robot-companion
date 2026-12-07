@@ -391,3 +391,15 @@ Both images were confirmed to build. The change has not been tested on hardware.
 > it's because the supply wasn't outputting lol
 
 **Output summary:** For a 1 kg robot on 65 mm wheels, Claude estimated 0.29–0.43 kg·cm per wheel to recover from a 10–15° lean. At `MAX_DUTY` 0.55 that is marginal; at 0.85 there is about 1.5–2.5× margin. It proposed a scale-based stall torque test. Before mounting, it listed the remaining checks: the stalls (later traced to the bench supply not outputting), the right motor, and both motors together.
+
+---
+
+## 22. Confirm the position hold
+
+**Date:** 2026-12-07
+
+**Prompt** (with the serial log):
+
+> good?
+
+**Output summary:** After the restart, every move in both directions settled in 290–300 ms within ±1.1°, with no overshoot or stalls. The ringing and stall earlier in the log came before the restart.
