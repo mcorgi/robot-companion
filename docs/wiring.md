@@ -52,8 +52,8 @@ GND: LiPo -, L298N GND, buck IN- and OUT-, Pico GND (pin 38)
 - On USB alone the Pico runs but the sensors and motors have no power. Connect the battery for any sensor or motor check.
 - Unplugging the battery is the emergency stop. Then unplug USB.
 - The L298N's regulator drops about 7 V feeding the Pico, so it gets warm. If it's too hot to touch after 5 minutes, feed VSYS from a separate 5 V buck instead.
-- If the Pico resets or sensors glitch when the motors run, add a 0.1 µF ceramic capacitor across each motor's terminals and a 470 µF (25 V or more) capacitor across L298N +12V and GND, + to +12V.
-- Use 18–20 AWG wire from the battery to the L298N. Signal wires can be thinner.
+- If the Pico resets or sensors glitch when the motors run, add a 0.1 ÂµF ceramic capacitor across each motor's terminals and a 470 ÂµF (25 V or more) capacitor across L298N +12V and GND, + to +12V.
+- Use 18â€“20 AWG wire from the battery to the L298N. Signal wires can be thinner.
 - Stop at 10.5 V (3.5 V per cell), measured with a multimeter. Charge only with a balance charger.
 
 ### First power-up
@@ -110,7 +110,7 @@ All pin numbers are also in [robot/config.h](../robot/config.h).
 | OUT1, OUT2       | Left motor: red to OUT1, white to OUT2  |
 | OUT3, OUT4       | Right motor: red to OUT3, white to OUT4 |
 
-- Speed is set through IN1–IN4, so ENA and ENB stay enabled by their jumpers.
+- Speed is set through IN1â€“IN4, so ENA and ENB stay enabled by their jumpers.
 - The L298N treats anything above 2.3 V as a logic high, so the Pico's 3.3 V outputs drive it directly.
 - The Pico's GPIOs default to pulled-low inputs at power-up and reset, so the motors stay off until the firmware starts.
 - The firmware runs 20 kHz PWM on one input of each pair while holding the other low.
@@ -122,9 +122,9 @@ All pin numbers are also in [robot/config.h](../robot/config.h).
 | Harness wire     | Left wheel       | Right wheel      |
 | ---------------- | ---------------- | ---------------- |
 | Red, motor +     | L298N OUT1       | L298N OUT3       |
-| White, motor −   | L298N OUT2       | L298N OUT4       |
+| White, motor âˆ’   | L298N OUT2       | L298N OUT4       |
 | Blue, encoder +  | Buck 3.3 V       | Buck 3.3 V       |
-| Black, encoder − | GND              | GND              |
+| Black, encoder âˆ’ | GND              | GND              |
 | Yellow, A        | GP2 (pin 4)      | GP8 (pin 11)     |
 | Green, B         | GP3 (pin 5)      | GP9 (pin 12)     |
 
@@ -165,7 +165,7 @@ Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V to
 
 - Face the sensor forward with a clear view.
 - It has the I2C0 bus to itself.
-- Add 4.7 kΩ pull-ups to 3.3 V on SDA and SCL if the breakout lacks them.
+- Add 4.7 kÎ© pull-ups to 3.3 V on SDA and SCL if the breakout lacks them.
 
 ### Waveshare 2.42" OLED (SSD1309, 4-wire SPI)
 
@@ -196,7 +196,7 @@ Use the module's factory-default SPI mode. If your cable colors differ, follow t
 | GP13     | 17   | Button 4                                        |
 | 3V3(OUT) | 36   | MPU6050 VCC                                     |
 | GND      | 38   | MPU6050 GND and all buttons (any GND pin works) |
-| VSYS     | 39   | Battery +, 1.8–5.5 V (when not on USB)          |
+| VSYS     | 39   | Battery +, 1.8â€“5.5 V (when not on USB)          |
 
 All pin numbers are also in [glove/config.h](../glove/config.h).
 
@@ -221,7 +221,7 @@ Each button connects between its GPIO and GND. Don't add resistors: the firmware
 ### Glove power
 
 - **USB:** plug the Pico W into a USB power bank.
-- **Battery:** connect a single-cell LiPo (3.7 V) or 3×AA pack to VSYS (pin 39) and GND, through a switch.
+- **Battery:** connect a single-cell LiPo (3.7 V) or 3Ã—AA pack to VSYS (pin 39) and GND, through a switch.
 - If USB will also be plugged in while the battery is connected, add a Schottky diode in the battery lead (cathode toward VSYS).
 
 ## Sensor checks
@@ -229,7 +229,7 @@ Each button connects between its GPIO and GND. Don't add resistors: the firmware
 Each check is a separate image for the robot, run with its VS Code task. The battery must be on, since it powers the sensors. Flash the robot again afterwards.
 
 - **Flash IMU Check (robot):**
-  - Expect `Init: ok`, then orientation, gyro and accel readings. Lying flat, accel Z is about 9.8 m/s².
+  - Expect `Init: ok`, then orientation, gyro and accel readings. Lying flat, accel Z is about 9.8 m/sÂ².
   - "sensor never pulled INT low": check 3.3 V at VIN, then INT, RST and P0, and that P1 is tied to 3.3 V.
   - "No reports for 1 s" or "SPI error": check MISO (SDA), SCK (SCL), MOSI (DI) and CS.
 - **Flash ToF Check (robot):**
@@ -249,7 +249,16 @@ Each check is a separate image for the robot, run with its VS Code task. The bat
   - Wheels off the ground. It runs up to full duty. On a bench supply, limit it to 1 A (never over 2 A per motor).
   - After 5 s, steps each motor 0.05 to 1.00 duty both ways and prints CSV plus a linear fit. A motor that never turns is skipped.
 - **Flash Motor Position Hold (robot):**
-  - Left motor only. Power-up position is 0°; it moves the output shaft to 90° and 270°, holding each for 3 s.
+  - Left motor only. Power-up position is 0Â°; it moves the output shaft to 90Â° and 270Â°, holding each for 3 s.
   - Prints angle, error and duty, plus the settle time per move. Gains are at the top of `robot/motor_position.c`.
+
+Then the combined checks, adding one part at a time. Each prints roll, pitch, yaw and range at 5 Hz; a failed sensor prints its error and retries.
+
+- **System Check 1: IMU + ToF (robot):** tilting changes the angles; a hand moves the range.
+- **System Check 2: + OLED (robot):** the eyes look the way you roll the robot and widen as your hand nears the ToF.
+- **System Check 3: + Motors (robot):**
+  - Wheels off the ground. Send `g` to start tilt drive, space to stop.
+  - Tilt the top forward: both wheels drive forward and both counts rise. Tilt back: both reverse.
+  - Duty is capped at 0.3. The ToF doesn't stop the motors.
 
 The glove's own status line shows its IMU, orientation, buttons and link.

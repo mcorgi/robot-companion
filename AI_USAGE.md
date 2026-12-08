@@ -472,3 +472,96 @@ It added a parts checklist, a power diagram, a step-by-step first power-up, and 
 > make sure all the documentation makes senes, especially wiring diagram
 
 **Output summary:** Claude reviewed `docs/wiring.md`. It made the USB back-feed rule match the emergency stop (unplug the battery, then USB), labeled the diagram as power only, and replaced stale "3V3" and bench-supply wording in the sensor checks.
+
+---
+
+## 28. Combined system checks
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> ok, im going to be testing TOF with IMU and then TOF and IMU and screen and then finally TOF and IMU and screen and both motors, so write code for all 3 scenarios and split into tasks for me to easily run
+
+**Output summary:** Claude wrote `robot/system_check.c`, built as three images by `CHECK_STAGE`: IMU + ToF, then the OLED (eyes follow roll and range), then both motors (tilt drive with a 0.3 duty cap). It added the three CMake targets, VS Code tasks and a section in `docs/wiring.md`.
+
+---
+
+## 29. Don't stop on the ToF
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> make it so the TOF sensor doesn't block the motors
+
+**Output summary:** Claude removed the ToF stop from system check 3, so only space or a USB disconnect stops the motors.
+
+---
+
+## 30. Fix wheel direction and finish the balance code
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> right now the left wheel is turning backwards when the robot is tilted forward and the right wheel is turning forward when the robot is tilted forward. Please fix this so it is consistent, and then also please completely write all the balancing code for us. Use your best judgement, whatever filtering and PID control method you want, and then we will test and give you PID values to tune, unless there is a way for you to tune that yourself thorugh the USB connection
+
+**Output summary:** Claude flipped the left motor and encoder signs (mirrored mount), raised `MAX_DUTY` to 0.85 and added a 0.12 friction offset for the motor deadband. It kept the cascade (angle PID on the BNO085's fused pitch and gyro rate, speed PI, position P) and added live gain tuning, `arm`/`stop`, re-arming after a fall and a 50 Hz CSV log over USB. `docs/testing.md` and `README.md` were updated.
+---
+
+## 31. Wireless bridge for tuning
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> ok please write the code for the pico pair that communicates with the robot. If I need to flash both picos, tell me. For the robot side code, write it in the robot task, and then in the pico pair code, make it a separate task, I should be able to wirelessly have diagnostics, arm and disarm, and do everything I need to tune the robot basically.
+
+**Output summary:** Claude added `bridge/main.c`, a Pico W on the laptop's USB that joins the robot's Wi-Fi at 192.168.4.3 and relays the serial console both ways over UDP. On the robot, `wireless.c` registers a stdio driver, so every printed line and serial command works through the bridge unchanged. It added the **Flash Bridge (laptop)** task and updated the README, `docs/protocol.md` (also removing a stray character) and `docs/testing.md`.
+---
+
+## 32. Heading hold and circle command
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> wait now it's perfectly balanced but it's like drifiting sideways a little bit but staying within the same area it's lowk super cute, might be fine, anything else we should do? also can you make it so the robot can turn a circle
+
+**Output summary:** Claude added heading hold, which keeps the left and right wheel counts in step (`hkp`), and a `c` command that drives one full circle measured by IMU yaw, sized by `cspd` and `ctrn`. All three are live gains. It updated `docs/testing.md`.
+---
+
+## 33. Save the gains, still mode and OTA updates
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> keep track of this gain, make sure you remember that when have the gains like this it drifts and walks back and forth cutely, also is there a way so I can flash OTA i want you to write all the code for that, for both bridge, and also can you make it so there's a mode we can toggle where it holds perfectly still, trying to do that
+
+**Output summary:** Claude made the tuned gains the `config.h` defaults ("wander" behavior, `pkp 0`) and saved them as a memory. It added a `still` toggle that uses position hold (`spkp`) and ignores the range sensor. For OTA, `robot/ota.c` writes an image received through the bridge to the upper 1 MB of flash, checks its CRC-32 and copies it over the program from RAM. The bridge relays `!ota` lines, and `.vscode/flash-ota.ps1` with the task **Flash Robot over Wi-Fi (via bridge)** drives it. It updated the README, `docs/protocol.md` and `docs/testing.md`.
+---
+
+## 34. Check OTA updates
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> how to check ota function
+
+> make it so when I flash new code over OTA the serial monitor has a new line that says "OTA flashed"
+
+**Output summary:** Claude added a `version` command that prints the build time. The OTA install now marks the reboot in a watchdog scratch register, and the new firmware prints `OTA flashed (built ...)` once the bridge reconnects. This also stopped the OTA reboot from being mistaken for a watchdog crash, which would have latched `LOOP_FAULT`.
+---
+
+## 35. Moves and a Kalman filter
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> change the code so that you have forwrad backward left right and when the still command is sent it should be perfectly still using the IMU and encoder in kalman filter to make it try to be perfectly still, should be used for movement as well to make sure movement is as perfect as possible, the forward back left right commands should last 5 seconds,  no need for left and right ticks, pulse the current command and gains every 2 seconds
+
+**Output summary:** Claude added a two-state Kalman filter (ground position and speed). The BNO085's forward linear acceleration predicts it, and the wheel encoders, corrected for body tilt, correct it. The speed and position loops now use its output. Moves follow a ramped target path, and left/right turn by moving a heading target that heading hold follows. `forward`/`back`/`left`/`right` (or `w`/`s`/`a`/`d`) each run for 5 s. The telemetry drops the wheel ticks and adds speed, and a pulse every 2 s prints the mode, command and gains. New live gains: `mspd`, `macc`, `trate`, `kacc`, `kq`, `kr`. It updated `docs/testing.md`.

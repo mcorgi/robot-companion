@@ -3,9 +3,18 @@
 #include <stdbool.h>
 
 typedef struct {
-    float velocity, position_error, speed_i, angle_i;
+    // Kalman filter: ground position (counts) and speed (counts/s).
+    bool started;
+    float position, velocity, p[2][2];
+    // Motion: smoothed speed reference and the path it traces.
+    float speed_ref, position_target;
+    float speed_i, angle_i;
     float target_pitch, duty, left, right;
 } balance_t;
 
-void balance_step(balance_t *b, float dt, float wheel_delta, float pitch,
-                  float rate, bool hold, float speed_command, float turn, float bow);
+// ground_counts: mean wheel count, corrected for body tilt (see main.c).
+// accel: forward acceleration from the IMU, counts/s^2 (0 if unavailable).
+// speed_request: wanted speed in counts/s; 0 holds position if the
+// position gain is on.
+void balance_step(balance_t *b, float dt, float ground_counts, float accel, float pitch,
+                  float rate, float speed_request, float turn, float bow);

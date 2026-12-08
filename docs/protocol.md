@@ -1,19 +1,44 @@
-r# Glove ↔ robot link
+# Wi-Fi link
 
-| Setting       | Value                                |
-| ------------- | ------------------------------------ |
-| Wi-Fi         | `robot-companion` / `balance-bot-42` |
-| Robot address | 192.168.4.1 (hosts the network)      |
-| Glove address | 192.168.4.2 (static, no DHCP)        |
-| Port          | UDP 4210 on both boards              |
+| Setting        | Value                                |
+| -------------- | ------------------------------------ |
+| Wi-Fi          | `robot-companion` / `balance-bot-42` |
+| Robot address  | 192.168.4.1 (hosts the network)      |
+| Glove address  | 192.168.4.2 (static, no DHCP)        |
+| Bridge address | 192.168.4.3 (static, no DHCP)        |
+| Port           | UDP 4210 on every board              |
 
 - The Wi-Fi name, password and port are in [common/protocol.h](../common/protocol.h).
-- The glove's static address is set in `CMakeLists.txt`.
+- The glove's and bridge's static addresses are set in `CMakeLists.txt`.
+- The first byte of each packet is a type tag. A packet with the wrong tag or length is ignored.
+
+## Glove
+
 - Every 20 ms the glove sends a `glove_state_t`, and the robot replies with a `robot_status_t`.
 - Both are packed structs, sent as raw bytes. Both boards are the same chip, so the layout matches.
-- The first byte of each packet is a type tag. A packet with the wrong tag or length is ignored.
 - Lost packets aren't resent. The next one arrives 20 ms later anyway.
 - The robot treats the glove as gone after 300 ms without a packet.
 - An arm press is detected when button 1's press counter changes, so a press still counts even if some packets are lost.
 
 When you change a struct, change its type tag too and flash both boards. That way old firmware ignores the new packets instead of misreading them.
+
+## Bridge console
+
+- Each packet is the tag and then plain console text, up to 512 bytes.
+- The bridge sends each typed line as one `LINK_CONSOLE_IN` packet. It also sends an empty one every 500 ms, so the robot knows where to send its output.
+- The robot sends everything it prints as `LINK_CONSOLE_OUT` packets, until 2 s pass with no packet from the bridge.
+- Lost packets aren't resent: a lost command just needs typing again.
+- Losing the bridge doesn't stop the robot. Send `stop` first, or unplug the battery.
+
+## Over-the-air update
+
+[.vscode/flash-ota.ps1](../.vscode/flash-ota.ps1) sends lines to the bridge over USB, and the bridge turns each into one UDP packet and waits for the robot's reply:
+
+| Laptop line                | Packet | Robot does                |
+| -------------------------- | ------ | ------------------------- |
+| `!ota begin <size> <crc>`  | BEGIN  | Starts, unless armed      |
+| `!ota data <offset> <hex>` | DATA   | Writes 1 KB to staging    |
+| `!ota end`                 | END    | Checks CRC, then installs |
+- The bridge prints the reply as `!ota <status> <value>`, or `!ota timeout`. Status 0 is OK; the others are listed in [common/protocol.h](../common/protocol.h).
+- The script resends a chunk that got no reply. The robot acknowledges repeats without rewriting them.
+- The image is staged in the upper 1 MB of flash. After the CRC matches, core 0 stops core 1, copies the image to the start of flash from RAM, and reboots.

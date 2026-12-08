@@ -1,9 +1,9 @@
 # Builds one firmware image into build/ and flashes it to the Pico W connected
 # over USB. robot and the checks go on the robot's Pico W; glove goes on the
-# glove's Pico W. Connect only the board you are flashing. -BuildOnly skips flashing.
+# glove's Pico W; bridge goes on the Pico W that stays on the laptop. Connect only the board you are flashing. -BuildOnly skips flashing.
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('robot', 'glove', 'imu_check', 'distance_check', 'oled_check', 'motor_check', 'motor_sweep', 'motor_position', 'eyes_demo')]
+    [ValidateSet('robot', 'glove', 'bridge', 'imu_check', 'distance_check', 'oled_check', 'motor_check', 'motor_sweep', 'motor_position', 'system_check_1', 'system_check_2', 'system_check_3', 'eyes_demo')]
     [string]$Target,
     [switch]$BuildOnly
 )
@@ -28,7 +28,7 @@ $picotoolExe = Find-Tool 'picotool.exe' (Join-Path $sdk 'picotool/2.3.1/picotool
 $ErrorActionPreference = 'Continue'
 
 $buildDir = Join-Path $root 'build'
-$board = if ($Target -eq 'glove') { 'GLOVE Pico W' } else { 'ROBOT Pico W' }
+$board = switch ($Target) { 'glove' { 'GLOVE Pico W' } 'bridge' { 'BRIDGE Pico W (laptop)' } default { 'ROBOT Pico W' } }
 
 # Configure build/ the first time. A build/ made for another board (the robot
 # used to target the Pico 2 W) holds generated files only, so it is recreated.

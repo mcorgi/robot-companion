@@ -45,27 +45,48 @@
 // gearbox is about 15.5:1, not the listed 9.6:1.
 #define COUNTS_PER_MOTOR_TURN 44.0f
 #define COUNTS_PER_WHEEL_TURN 684.0f
+#define WHEEL_DIAMETER_M 0.065f
+#define COUNTS_PER_METER (COUNTS_PER_WHEEL_TURN / (3.14159265f * WHEEL_DIAMETER_M))
 
-// Positive wheel counts and positive motor duty mean chassis-forward.
-#define LEFT_ENCODER_SIGN 1
+// Kalman filter for ground position and speed (robot/balance.c). The IMU's
+// forward acceleration predicts; the tilt-corrected encoders correct.
+#define IMU_ACCEL_SIGN 1.0f    // +1 when the BNO085's +X points forward; 0 = unused.
+#define KF_ACCEL_NOISE 1.0f    // m/s^2: higher trusts the encoders more.
+#define KF_ENCODER_NOISE 2.0f  // counts: higher trusts the IMU more.
+
+// forward/back/left/right: each runs for MOVE_MS, ramped at MOVE_ACCEL_CPS2.
+#define MOVE_MS 5000u
+#define MOVE_SPEED_CPS 150.0f   // About 4.5 cm/s.
+#define MOVE_ACCEL_CPS2 300.0f
+#define TURN_RATE_CPS 200.0f    // Left minus right wheel counts per second.
+
+// Positive wheel counts and positive motor duty mean chassis-forward. The left
+// motor is mounted mirrored, so its motor and encoder are both flipped.
+#define LEFT_ENCODER_SIGN -1
 #define RIGHT_ENCODER_SIGN 1
-#define LEFT_MOTOR_SIGN 1
+#define LEFT_MOTOR_SIGN -1
 #define RIGHT_MOTOR_SIGN 1
 
-// Starting values only. See docs/testing.md for tuning order and units.
-#define ANGLE_KP 0.035f
+// Tuned live on 2026-12-08: balances and wanders back and forth. Change them
+// live over serial (docs/testing.md), then copy the values here.
+#define ANGLE_KP 0.06f
 #define ANGLE_KI 0.0f
-#define ANGLE_KD 0.002f
-#define SPEED_KP 0.003f
-#define SPEED_KI 0.0008f
-#define POSITION_KP 0.8f
-#define UPRIGHT_TRIM_DEG 0.0f
-#ifndef MAX_DUTY  // The motor_sweep bench test overrides this to 1.0.
-#define MAX_DUTY 0.55f
+#define ANGLE_KD 0.003f
+#define SPEED_KP 0.006f
+#define SPEED_KI 0.003f
+#define POSITION_KP 0.0f  // 0 = wander mode: drifts and walks back and forth.
+#define STILL_POSITION_KP 0.5f  // Position gain used in 'still' mode.
+#define UPRIGHT_TRIM_DEG -0.6f
+#ifndef MAX_DUTY  // Hard cap in motor.c. The motor_sweep bench test sets 1.0.
+#define MAX_DUTY 0.85f
 #endif
-#define MAX_LEAN_DEG 4.0f
+#define MOTOR_DEADBAND 0.12f  // Friction offset; the motors stall below ~0.16 duty.
+#define MAX_LEAN_DEG 6.0f
 #define MAX_SPEED_CPS 200.0f
 #define TURN_DUTY 0.08f
+#define HEADING_KP 0.002f       // Turn duty per count of left/right spread.
+#define CIRCLE_SPEED_CPS 200.0f // 'c': forward speed while circling.
+#define CIRCLE_TURN_DUTY 0.04f  // 'c': turn duty; larger = tighter circle.
 #define IMU_PITCH_SIGN 1
 #define CONTROL_PERIOD_US 5000u
 

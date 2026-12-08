@@ -45,6 +45,18 @@ pico_enable_stdio_usb(glove 1)
 pico_enable_stdio_uart(glove 0)
 pico_add_extra_outputs(glove)
 
+# ---- Bridge -----------------------------------------------------------------
+# A Pico W on the laptop's USB that relays the robot's serial console over Wi-Fi.
+add_executable(bridge bridge/main.c)
+target_include_directories(bridge PRIVATE common)
+target_compile_definitions(bridge PRIVATE
+    "CYW43_DEFAULT_IP_STA_ADDRESS=LWIP_MAKEU32(192, 168, 4, 3)"
+    "CYW43_DEFAULT_IP_STA_GATEWAY=LWIP_MAKEU32(192, 168, 4, 1)")
+target_link_libraries(bridge PRIVATE pico_stdlib pico_cyw43_arch_lwip_threadsafe_background)
+pico_enable_stdio_usb(bridge 1)
+pico_enable_stdio_uart(bridge 0)
+pico_add_extra_outputs(bridge)
+
 # ---- Robot ------------------------------------------------------------------
 
 add_executable(robot
@@ -58,13 +70,15 @@ add_executable(robot
     robot/balance.c
     robot/behavior.c
     robot/safety.c
+    robot/tuning.c
+    robot/ota.c
     robot/distance.c
     robot/wireless.c
 )
 target_include_directories(robot PRIVATE robot common)
 pico_generate_pio_header(robot ${CMAKE_CURRENT_LIST_DIR}/robot/quadrature_encoder.pio)
 target_link_libraries(robot PRIVATE pico_stdlib pico_multicore hardware_spi
-    hardware_i2c hardware_pwm hardware_pio hardware_watchdog
+    hardware_i2c hardware_pwm hardware_pio hardware_watchdog hardware_flash pico_flash
     pico_cyw43_arch_lwip_threadsafe_background m)
 # A connected terminal that stops reading must not delay range polling.
 target_compile_definitions(robot PRIVATE PICO_STDIO_USB_STDOUT_TIMEOUT_US=1000)
@@ -144,3 +158,19 @@ target_link_libraries(imu_check PRIVATE pico_stdlib hardware_spi)
 pico_enable_stdio_usb(imu_check 1)
 pico_enable_stdio_uart(imu_check 0)
 pico_add_extra_outputs(imu_check)
+
+# Combined checks: 1 = IMU + ToF, 2 = + OLED, 3 = + motors and encoders.
+foreach(stage 1 2 3)
+    set(name system_check_${stage})
+    add_executable(${name} EXCLUDE_FROM_ALL
+        robot/system_check.c robot/imu.c robot/distance.c
+        robot/display.c robot/eyes.c robot/motor.c robot/encoder.c)
+    target_include_directories(${name} PRIVATE robot)
+    target_compile_definitions(${name} PRIVATE CHECK_STAGE=${stage})
+    pico_generate_pio_header(${name} ${CMAKE_CURRENT_LIST_DIR}/robot/quadrature_encoder.pio)
+    target_link_libraries(${name} PRIVATE pico_stdlib hardware_spi hardware_i2c
+        hardware_pwm hardware_pio m)
+    pico_enable_stdio_usb(${name} 1)
+    pico_enable_stdio_uart(${name} 0)
+    pico_add_extra_outputs(${name})
+endforeach()

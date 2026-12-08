@@ -14,5 +14,9 @@ bool wireless_init(void);
 uint32_t wireless_glove_age(glove_state_t *state);
 // Sets what the robot sends back in each reply.
 void wireless_set_status(const robot_status_t *status);
+// The bridge's console: stdin/stdout also go over Wi-Fi once wireless_init has
+// run. Call wireless_flush from core 1's loop to send buffered output.
+void wireless_flush(void);
+bool wireless_bridge_connected(void);
 
 #endif

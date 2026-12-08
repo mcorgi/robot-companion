@@ -10,6 +10,7 @@ typedef struct {
     bool timing_upright;
 } safety_t;
 
-// arm_press is true on the tick a glove arm press arrives.
+// arm_press is true on the tick an arm request arrives (glove button or USB
+// "arm"); it also clears FALLEN. disarm stops the motors and drops the request.
 void safety_step(safety_t *s, uint32_t now, bool fresh, const attitude_t *a,
-                 bool wheels_still, bool loop_late, bool arm_press);
+                 bool wheels_still, bool loop_late, bool arm_press, bool disarm);

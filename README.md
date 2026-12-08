@@ -1,6 +1,6 @@
 # Robot Companion
 
-A two-wheeled self-balancing robot controlled by a glove. Both boards are Raspberry Pi Pico W.
+A two-wheeled self-balancing robot controlled by a glove. Every board is a Raspberry Pi Pico W.
 
 - **Robot:**
   - Balances with cascaded PID, using a BNO085 IMU and wheel encoders.
@@ -12,25 +12,35 @@ A two-wheeled self-balancing robot controlled by a glove. Both boards are Raspbe
   - Tracks hand orientation from an MPU6050 using a complementary filter.
   - Reads four buttons.
   - Sends both to the robot over UDP, 50 times a second.
-- **Arming:** the robot never drives its motors until glove button 1 is pressed.
+- **Bridge (optional):** a third Pico W on the laptop's USB. It relays the robot's serial console over Wi-Fi, so you can monitor, arm and tune it untethered.
+- **Arming:** the robot never drives its motors until glove button 1 is pressed or `arm` is sent.
 
 Glove gestures reach the robot but don't control it yet.
 
 - [docs/wiring.md](docs/wiring.md): pin maps, power and sensor checks
 - [docs/testing.md](docs/testing.md): direction checks and PID tuning
-- [docs/protocol.md](docs/protocol.md): the Wi-Fi link
+- [docs/protocol.md](docs/protocol.md): the Wi-Fi link (glove and bridge)
 - [AI_USAGE.md](AI_USAGE.md): log of AI assistance
 
 ## Build and flash
 
-One build makes both images, `build/robot.uf2` and `build/glove.uf2`. Plug in only the board you're flashing, then run the matching VS Code task:
+One build makes `build/robot.uf2`, `build/glove.uf2` and `build/bridge.uf2`. Plug in only the board you're flashing, then run the matching VS Code task:
 
 - Robot: **Flash Robot**
 - Glove: **Flash Glove**
+- Bridge: **Flash Bridge (laptop)**
 
 Each task builds and then flashes. If the board isn't found, hold BOOTSEL while plugging it in and run the task again.
 
-The Wi-Fi name and password are in [common/protocol.h](common/protocol.h). Flash both boards after changing them.
+**Over Wi-Fi:** once the robot runs this firmware (flash it over USB once), **Flash Robot over Wi-Fi (via bridge)** updates it with no cable:
+
+1. Power the robot and send `stop`: it refuses updates while armed.
+2. Close the serial monitor on the bridge's port, then run the task.
+3. It sends the image (about 20 s), the robot checks its CRC, installs it and reboots.
+
+A failed or interrupted update leaves the old firmware running. Restart the robot before arming it again. If the robot ever won't boot, flash it over USB with BOOTSEL.
+
+The Wi-Fi name and password are in [common/protocol.h](common/protocol.h). Flash every board after changing them.
 
 ## Operating
 
@@ -39,20 +49,22 @@ The Wi-Fi name and password are in [common/protocol.h](common/protocol.h). Flash
    - **Blinking:** joined, but the robot isn't replying.
    - **Solid:** linked.
 2. **Connect the robot's battery.** Its LED turns on when its network is up, and the eyes are slits (motors off).
-3. **Press glove button 1.** The eyes open halfway, meaning it's armed.
+3. **Press glove button 1** (or send `arm` over USB). The eyes open halfway, meaning it's armed.
 4. **Hold the robot upright and still for 2 seconds.** The eyes open fully and it starts balancing.
-5. **To stop, unplug the robot's battery.**
-   - Tipping past 32°, losing the IMU or a late control loop cuts the motors. These faults stay latched until the robot is power-cycled.
+5. **To stop, send `stop` over USB or unplug the robot's battery.**
+   - Tipping past 32°, losing the IMU or a late control loop cuts the motors. After a fall, arm again; the other faults need a restart.
    - If the glove link drops while balancing, the robot keeps balancing in place.
 
-The robot prints IMU angles, pitch rate, wheel encoder counts and range over USB four times per second. The glove prints its own status line. The robot also accepts [drive keys over serial](docs/testing.md#5-bench-commands).
+The robot prints IMU angles, pitch rate, wheel encoder counts and range over USB four times per second. The glove prints its own status line. Gains can be tuned live: see [serial commands](docs/testing.md#2-serial-commands).
+
+**Wireless console:** plug the bridge into the laptop and open its serial port instead of the robot's. Its LED is off while searching, blinks when joined but the robot isn't replying, and is solid when linked. Everything works as over the robot's USB. Lines starting `[bridge]` come from the bridge itself.
 
 ## How the code is organized
 
 ```text
 robot-companion/
 ├── CMakeLists.txt         Which sources and SDK libraries make each .uf2
-├── common/                Shared by both boards
+├── common/                Shared by all boards
 │   ├── protocol.h         Packet structs, Wi-Fi name/password, addresses
 │   └── lwipopts.h         Settings for lwIP (the SDK's network stack)
 ├── robot/                 Robot firmware -> build/robot.uf2
@@ -65,11 +77,13 @@ robot-companion/
 │   ├── balance.c/.h       Cascaded PID: position -> speed -> lean -> motor duty
 │   ├── motor.c/.h         PWM to the L298N
 │   ├── safety.c/.h        Arm / fault state machine
+│   ├── tuning.c/.h        Live gains and serial gain commands
+│   ├── ota.c/.h           Over-the-air update: stage, verify, install
 │   ├── behavior.c/.h      Obstacle reaction: hold, back up, turn
 │   ├── distance.c/.h      VL53L0X driver (I2C0)
 │   ├── display.c/.h       SSD1309 OLED driver (SPI1, framebuffer)
 │   ├── eyes.c/.h          Eye drawings
-│   ├── wireless.c/.h      Wi-Fi access point and UDP link to the glove
+│   ├── wireless.c/.h      Wi-Fi access point, glove link, bridge console
 │   └── *_check.c, motor_*.c, eyes_demo.c  Standalone test images
 ├── glove/                 Glove firmware -> build/glove.uf2
 │   ├── main.c             Entry point and main loop
@@ -78,8 +92,9 @@ robot-companion/
 │   ├── gesture.c/.h       Complementary filter -> hand roll/pitch/yaw
 │   ├── buttons.c/.h       Debounced buttons
 │   └── wireless.c/.h      Joins the robot's Wi-Fi and exchanges packets
+├── bridge/main.c          Laptop-side Pico W: USB serial <-> robot console
 ├── docs/                  Wiring, testing and protocol guides
-└── .vscode/               VS Code tasks; flash-uf2.ps1 builds and flashes
+└── .vscode/               VS Code tasks; flash-uf2.ps1 (USB), flash-ota.ps1 (Wi-Fi)
 ```
 
 ### Robot: two cores, one job each
@@ -99,7 +114,7 @@ CORE 1: everything slower (robot/main.c: peripherals)
   distance_poll()    VL53L0X range                            (distance.c)
   wireless_glove_age()  latest glove packet, arm presses      (wireless.c)
   eyes_status()      draw eyes, 10 times a second             (eyes.c -> display.c)
-  printf / getchar   USB sensor readings and bench commands
+  printf / getchar   console over USB and the bridge         (wireless_flush)
 
 The cores share two small structs, inputs (core 1 -> core 0) and
 telemetry (core 0 -> core 1), copied under a critical section.
@@ -144,7 +159,7 @@ glove/main.c --> imu
              --> wireless --> common/protocol.h, Pico SDK cyw43 + lwIP
 ```
 
-Robot modules read their pins and constants from `robot/config.h`, and glove modules from `glove/config.h`. Only `common/` is shared, so after changing a packet you must flash both boards.
+Robot modules read their pins and constants from `robot/config.h`, and glove modules from `glove/config.h`. Only `common/` is shared, so after changing a packet you must flash every board that uses it.
 
 ### Common changes
 

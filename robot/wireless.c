@@ -1,7 +1,12 @@
 #include "wireless.h"
 
 #include "lwip/udp.h"
+#include "pico/critical_section.h"
 #include "pico/cyw43_arch.h"
+#include "pico/stdio/driver.h"
+#include "ota.h"
+
+#define BRIDGE_TIMEOUT_US 2000000u
 
 static struct udp_pcb *pcb;
 static glove_state_t glove;
@@ -9,29 +14,99 @@ static robot_status_t status = {.type = LINK_ROBOT_STATUS};
 static volatile uint32_t glove_us;
 static volatile bool have_glove;
 
-// Runs in the Wi-Fi driver's interrupt on core 1. Stores the glove packet and
-// replies to its sender with the robot's status.
+// Wireless console. Output is buffered here and sent by wireless_flush, so
+// printf never touches lwIP. Input arrives in the receive interrupt.
+static critical_section_t console_lock;
+static char tx[2048], rx[256];
+static unsigned tx_len, rx_head, rx_tail;
+static ip_addr_t bridge_addr;
+static u16_t bridge_port;
+static volatile uint32_t bridge_us;
+static volatile bool have_bridge;
+
+// One OTA packet at a time: stored by the interrupt, handled by wireless_flush
+// on core 1, where writing flash is safe. The bridge waits for each reply.
+static uint8_t ota_packet[5 + OTA_CHUNK];
+static volatile u16_t ota_length;
+static ip_addr_t ota_addr;
+static u16_t ota_port;
+
+static bool bridge_fresh(void)
+{
+    return have_bridge && time_us_32() - bridge_us < BRIDGE_TIMEOUT_US;
+}
+
+static void console_out(const char *buf, int len)
+{
+    if (!bridge_fresh()) return;
+    critical_section_enter_blocking(&console_lock);
+    for (int i = 0; i < len && tx_len < sizeof tx; ++i) tx[tx_len++] = buf[i];
+    critical_section_exit(&console_lock);
+}
+
+static int console_in(char *buf, int len)
+{
+    int n = 0;
+    critical_section_enter_blocking(&console_lock);
+    while (n < len && rx_tail != rx_head) {
+        buf[n++] = rx[rx_tail];
+        rx_tail = (rx_tail + 1) % sizeof rx;
+    }
+    critical_section_exit(&console_lock);
+    return n ? n : PICO_ERROR_NO_DATA;
+}
+
+static stdio_driver_t console_driver = {.out_chars = console_out, .in_chars = console_in};
+
+static void reply(const void *data, u16_t length, const ip_addr_t *addr, u16_t port)
+{
+    struct pbuf *r = pbuf_alloc(PBUF_TRANSPORT, length, PBUF_RAM);
+    if (r) {
+        pbuf_take(r, data, length);
+        udp_sendto(pcb, r, addr, port);
+        pbuf_free(r);
+    }
+}
+
+// Runs in the Wi-Fi driver's interrupt on core 1. Glove packets are stored and
+// answered with the robot's status; console packets feed stdin.
 static void on_receive(void *arg, struct udp_pcb *unused, struct pbuf *p, const ip_addr_t *addr,
                        u16_t port)
 {
     (void)arg, (void)unused;
-    uint8_t data[sizeof glove];
-    if (p->tot_len == sizeof data && pbuf_copy_partial(p, data, sizeof data, 0) == sizeof data &&
-        link_decode(data, sizeof data, LINK_GLOVE_STATE, &glove, sizeof glove)) {
+    static uint8_t data[5 + OTA_CHUNK];  // Static: this runs on core 1's small stack.
+    const u16_t length = pbuf_copy_partial(p, data, sizeof data, 0);
+    if (length == sizeof glove &&
+        link_decode(data, length, LINK_GLOVE_STATE, &glove, sizeof glove)) {
         glove_us = time_us_32();
         have_glove = true;
-        struct pbuf *r = pbuf_alloc(PBUF_TRANSPORT, sizeof status, PBUF_RAM);
-        if (r) {
-            pbuf_take(r, &status, sizeof status);
-            udp_sendto(pcb, r, addr, port);
-            pbuf_free(r);
+        reply(&status, sizeof status, addr, port);
+    } else if (length >= 1 && data[0] == LINK_CONSOLE_IN) {
+        ip_addr_copy(bridge_addr, *addr);
+        bridge_port = port;
+        bridge_us = time_us_32();
+        have_bridge = true;
+        critical_section_enter_blocking(&console_lock);
+        for (u16_t i = 1; i < length; ++i) {
+            unsigned next = (rx_head + 1) % sizeof rx;
+            if (next == rx_tail) break;  // Full: drop the rest.
+            rx[rx_head] = (char)data[i];
+            rx_head = next;
         }
+        critical_section_exit(&console_lock);
+    } else if (length >= 1 && data[0] >= LINK_OTA_BEGIN && data[0] <= LINK_OTA_END &&
+               ota_length == 0) {
+        memcpy(ota_packet, data, length);
+        ip_addr_copy(ota_addr, *addr);
+        ota_port = port;
+        ota_length = length;
     }
     pbuf_free(p);
 }
 
 bool wireless_init(void)
 {
+    critical_section_init(&console_lock);
     if (cyw43_arch_init()) return false;
     cyw43_arch_enable_ap_mode(LINK_SSID, LINK_PASSWORD, CYW43_AUTH_WPA2_AES_PSK);
     cyw43_arch_lwip_begin();
@@ -39,8 +114,43 @@ bool wireless_init(void)
     udp_bind(pcb, IP_ANY_TYPE, LINK_UDP_PORT);
     udp_recv(pcb, on_receive, NULL);
     cyw43_arch_lwip_end();
+#if PICO_STDIO_ENABLE_CRLF_SUPPORT
+    stdio_set_translate_crlf(&console_driver, false);  // The bridge adds CR itself.
+#endif
+    stdio_set_driver_enabled(&console_driver, true);
     cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, true);  // LED on: network is up.
     return true;
+}
+
+void wireless_flush(void)
+{
+    if (!pcb) return;
+    if (ota_length) {
+        uint8_t answer[6];
+        size_t n = ota_handle(ota_packet, ota_length, answer);
+        cyw43_arch_lwip_begin();
+        reply(answer, (u16_t)n, &ota_addr, ota_port);
+        cyw43_arch_lwip_end();
+        ota_length = 0;
+    }
+    static uint8_t packet[1 + LINK_CONSOLE_MAX] = {LINK_CONSOLE_OUT};
+    for (;;) {
+        critical_section_enter_blocking(&console_lock);
+        unsigned n = tx_len < LINK_CONSOLE_MAX ? tx_len : LINK_CONSOLE_MAX;
+        memcpy(packet + 1, tx, n);
+        memmove(tx, tx + n, tx_len - n);
+        tx_len -= n;
+        critical_section_exit(&console_lock);
+        if (n == 0 || !bridge_fresh()) return;
+        cyw43_arch_lwip_begin();
+        reply(packet, (u16_t)(n + 1), &bridge_addr, bridge_port);
+        cyw43_arch_lwip_end();
+    }
+}
+
+bool wireless_bridge_connected(void)
+{
+    return bridge_fresh();
 }
 
 // cyw43_arch_lwip_begin/end keep the receive interrupt out while copying.

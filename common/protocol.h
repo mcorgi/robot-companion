@@ -22,6 +22,29 @@
 #define LINK_GLOVE_STATE 0xA1
 #define LINK_ROBOT_STATUS 0xB1
 
+// Wireless serial console between the robot and the bridge (a Pico W on the
+// laptop's USB). Each packet is the tag byte followed by raw console text, at
+// most LINK_CONSOLE_MAX bytes. The bridge sends complete lines, plus an empty
+// packet every 500 ms so the robot knows where to send its output.
+#define LINK_CONSOLE_IN 0xC1    // Bridge to robot: typed commands.
+#define LINK_CONSOLE_OUT 0xC2   // Robot to bridge: everything the robot prints.
+#define LINK_CONSOLE_MAX 512
+#define LINK_BRIDGE_IP "192.168.4.3"
+
+// Over-the-air update, bridge to robot. Each packet gets one LINK_OTA_REPLY:
+//   BEGIN: tag, uint32 image size, uint32 CRC-32 of the image
+//   DATA:  tag, uint32 offset, then up to OTA_CHUNK bytes (offsets in order,
+//          each a multiple of OTA_CHUNK)
+//   END:   tag; the robot checks the CRC, replies, then installs and reboots
+//   REPLY: tag, uint8 status, uint32 value (bytes written so far, or the CRC)
+#define LINK_OTA_BEGIN 0xD1
+#define LINK_OTA_DATA 0xD2
+#define LINK_OTA_END 0xD3
+#define LINK_OTA_REPLY 0xD4
+#define OTA_CHUNK 1024
+enum { OTA_OK, OTA_ARMED, OTA_TOO_BIG, OTA_NOT_STARTED, OTA_BAD_OFFSET, OTA_CRC_FAIL,
+       OTA_FLASH_ERROR };
+
 typedef struct __attribute__((packed)) {
     uint8_t type;                         // LINK_GLOVE_STATE
     uint8_t buttons_held;                 // Bit n is set while button n+1 is held.

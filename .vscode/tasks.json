@@ -33,6 +33,24 @@
             "problemMatcher": "$gcc"
         },
         {
+            "label": "Flash Robot over Wi-Fi (via bridge)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-ota.ps1"],
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Flash Bridge (laptop)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "bridge"],
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
+        },
+        {
             "label": "Flash IMU Check (robot)",
             "type": "process",
             "command": "powershell.exe",
@@ -88,6 +106,36 @@
             "command": "powershell.exe",
             "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                      "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "motor_position"],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "System Check 1: IMU + ToF (robot)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "system_check_1"],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "System Check 2: + OLED (robot)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "system_check_2"],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "System Check 3: + Motors (robot)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "system_check_3"],
             "group": "test",
             "presentation": { "reveal": "always", "panel": "dedicated" },
             "problemMatcher": "$gcc"

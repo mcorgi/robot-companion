@@ -2,6 +2,18 @@
 
 #include <math.h>
 #include "config.h"
+#include "tuning.h"
+
+// Every 5 ms:
+//   Kalman filter: IMU forward acceleration predicts position and speed; the
+//                  tilt-corrected wheel encoders correct them.
+//   path:          the requested speed is ramped (at most `macc`) and
+//                  integrated into a target position.
+//   position P:    pulls the robot onto that path (or onto its spot when the
+//                  request is 0) -> speed command.
+//   speed PI:      speed error -> target lean (lean forward to speed up).
+//   angle PID:     lean error -> wheel duty (pitch from the BNO085's fused
+//                  game rotation vector, rate from its gyro).
 
 static float limit(float value, float maximum)
 {
@@ -17,26 +29,77 @@ static float with_integral(float base, float *integral, float increment, float m
     return limit(base + *integral, max);
 }
 
-void balance_step(balance_t *b, float dt, float wheel_delta, float pitch,
-                  float rate, bool hold, float speed_command, float turn, float bow)
+// The motors don't turn below about 0.16 duty (see the duty sweep). Add a
+// friction offset so small corrections move the wheels, ramped in over the
+// first 0.02 of duty so the output doesn't chatter around zero.
+static float compensate(float duty, float deadband, float max)
 {
-    b->velocity += dt / (0.06f + dt) * (wheel_delta / dt - b->velocity);
-    if (hold) {
-        b->position_error -= wheel_delta;
-        speed_command = limit(POSITION_KP * b->position_error, MAX_SPEED_CPS);
-    } else {
-        b->position_error = 0;
+    float ramp = fminf(fabsf(duty) / 0.02f, 1.0f);
+    return limit(duty + copysignf(deadband * ramp, duty), max);
+}
+
+// Two-state Kalman filter (position, velocity) with acceleration as input.
+// Process noise: kf_accel_noise (m/s^2, scaled to counts); measurement noise:
+// kf_encoder_noise (counts).
+static void kalman_step(balance_t *b, float dt, float z, float accel)
+{
+    if (!b->started) {
+        b->position = z;
+        b->velocity = 0;
+        b->p[0][0] = 4.0f, b->p[0][1] = b->p[1][0] = 0, b->p[1][1] = 1e4f;
+        b->started = true;
+        return;
     }
+    // Predict.
+    b->position += b->velocity * dt + 0.5f * accel * dt * dt;
+    b->velocity += accel * dt;
+    const float q = tuning.kf_accel_noise * COUNTS_PER_METER;
+    const float q2 = q * q, dt2 = dt * dt;
+    const float p00 = b->p[0][0] + dt * (b->p[1][0] + b->p[0][1]) + dt2 * b->p[1][1] + q2 * dt2 * dt2 / 4;
+    const float p01 = b->p[0][1] + dt * b->p[1][1] + q2 * dt2 * dt / 2;
+    const float p11 = b->p[1][1] + q2 * dt2;
+    // Correct with the encoders.
+    const float r = tuning.kf_encoder_noise * tuning.kf_encoder_noise;
+    const float s = p00 + r;
+    const float k0 = p00 / s, k1 = p01 / s;
+    const float innovation = z - b->position;
+    b->position += k0 * innovation;
+    b->velocity += k1 * innovation;
+    b->p[0][0] = (1 - k0) * p00;
+    b->p[0][1] = b->p[1][0] = (1 - k0) * p01;
+    b->p[1][1] = p11 - k1 * p01;
+}
+
+void balance_step(balance_t *b, float dt, float ground_counts, float accel, float pitch,
+                  float rate, float speed_request, float turn, float bow)
+{
+    const float max_duty = tuning.max_duty, max_lean = tuning.max_lean_deg;
+    kalman_step(b, dt, ground_counts, accel);
+
+    // Ramp toward the requested speed, then trace the path it implies.
+    const float step = tuning.move_accel * dt;
+    b->speed_ref += limit(speed_request - b->speed_ref, step);
+    const float kp = tuning.still ? tuning.still_position_kp : tuning.position_kp;
+    if (kp > 0) {
+        b->position_target += b->speed_ref * dt;
+        // Don't let a blocked or pushed robot build up a huge catch-up.
+        const float reach = MAX_SPEED_CPS / kp;
+        b->position_target = b->position + limit(b->position_target - b->position, reach);
+    } else {
+        b->position_target = b->position;  // Wander: follow speed only.
+    }
+    const float speed_command =
+        b->speed_ref + limit(kp * (b->position_target - b->position), MAX_SPEED_CPS);
 
     float speed_error = speed_command - b->velocity;
-    float lean = with_integral(SPEED_KP * speed_error, &b->speed_i,
-                               SPEED_KI * speed_error * dt, MAX_LEAN_DEG);
-    b->target_pitch = UPRIGHT_TRIM_DEG + limit(lean + bow, MAX_LEAN_DEG);
+    float lean = with_integral(tuning.speed_kp * speed_error, &b->speed_i,
+                               tuning.speed_ki * speed_error * dt, max_lean);
+    b->target_pitch = tuning.trim_deg + limit(lean + bow, max_lean);
     // Positive forward lean requires the wheels to catch up underneath it.
     float error = pitch - b->target_pitch;
-    b->duty = with_integral(ANGLE_KP * error + ANGLE_KD * rate, &b->angle_i,
-                            ANGLE_KI * error * dt, MAX_DUTY);
-    turn = limit(turn, MAX_DUTY - fabsf(b->duty));
-    b->left = b->duty + turn;
-    b->right = b->duty - turn;
+    b->duty = with_integral(tuning.angle_kp * error + tuning.angle_kd * rate, &b->angle_i,
+                            tuning.angle_ki * error * dt, max_duty);
+    turn = limit(turn, max_duty - fabsf(b->duty));
+    b->left = compensate(b->duty + turn, tuning.deadband, max_duty);
+    b->right = compensate(b->duty - turn, tuning.deadband, max_duty);
 }

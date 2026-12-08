@@ -1,9 +1,11 @@
 # First power and PID tuning
 
-Do steps 1–2 on USB with the battery on (it powers the sensors) and the wheels off the ground. The motors stay off until the robot is armed. The robot prints sensor readings four times per second, even with the glove off. A missing or stale IMU or range reading appears as `nan`.
+Do steps 1–3 on USB with the battery on (it powers the sensors) and the wheels off the ground. The motors stay off until the robot is armed. The robot prints its state and readings four times per second, and every 2 s a pulse with the mode, the current command and every gain. A missing or stale IMU or range reading appears as `nan`.
 
 ```text
-pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 left_ticks=0 right_ticks=0 range_mm=245
+WAIT_UPRIGHT pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 speed_cps=0 range_mm=245 duty=0.00
+-- mode wander | command none
+-- still 0  akp 0.06  aki 0  akd 0.003  ...
 ```
 
 ## 1. Check sensor directions
@@ -13,62 +15,107 @@ pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 left_ticks=0 right
    - Upright, pitch and roll read near 0. Tilt the top toward the range sensor, and **pitch must increase**.
    - If roll changes instead, align the BNO085's Y axis with the axle.
    - If only the sign is wrong, change `IMU_PITCH_SIGN`.
-2. **Encoders:**
+2. **Encoders** (with **System Check 3**, which prints both counts):
    - Turn each wheel forward one revolution by hand. Only that wheel's count should increase.
    - If it decreases, swap that encoder's yellow and green wires, or change its `*_ENCODER_SIGN`.
    - One wheel turn is `COUNTS_PER_WHEEL_TURN` counts (684 measured, about 15.5:1 gearing).
 3. **Range:** `range_mm` should follow a target 100–300 mm in front of the sensor.
-4. **Glove:** Power the glove for the arming test. Its own serial monitor shows `link=ok` when linked.
 
-## 2. Check arming and faults
+## 2. Serial commands
 
-1. Press glove button 1. The glove's serial monitor shows `link=armed` when the robot acknowledges the press.
-2. Hold the chassis still, within 5° of upright and 6° of level, for 2 seconds. The robot's OLED eyes open fully when balancing starts.
-3. Lean it past 32° in pitch or roll. The OLED eyes narrow to slits when the robot enters the fallen state.
+Type a command in the serial monitor and press Enter. This works over the robot's USB or, untethered, over the [bridge](../README.md#operating)'s port.
 
-Faults latch until the Pico restarts:
+| Command          | Action                                 |
+| ---------------- | -------------------------------------- |
+| `arm`            | Arm (same as glove button 1)           |
+| `stop` or space  | Motors off, disarmed                   |
+| `still`          | Toggle still mode: holds its spot      |
+| `forward` etc.   | 5 s moves, listed in section 5         |
+| `log`            | Toggle a 50 Hz CSV log for tuning      |
+| `gains`          | Print all gains                        |
+| `akp 0.04`       | Set a gain live (names below)          |
+| `version`        | Print the firmware build time          |
+| `help`           | List commands                          |
 
-| State        | Cause                                 |
-| ------------ | ------------------------------------- |
-| `FALLEN`     | Pitch or roll beyond 32°              |
-| `IMU_LOST`   | No BNO085 orientation for 35 ms       |
-| `LOOP_FAULT` | A control tick took longer than 15 ms |
+| Gain    | Meaning                                      |
+| ------- | -------------------------------------------- |
+| `akp`   | Angle P: duty per degree of lean             |
+| `akd`   | Angle D: duty per °/s of pitch rate          |
+| `aki`   | Angle I                                      |
+| `skp`   | Speed P: lean degrees per count/s            |
+| `ski`   | Speed I                                      |
+| `pkp`   | Position P: count/s per count of drift       |
+| `spkp`  | Position P used in still mode                |
+| `trim`  | Balance point, degrees                       |
+| `lean`  | Most lean the speed loop may ask for         |
+| `dead`  | Friction offset added to every wheel duty    |
+| `max`   | Duty cap (at most 0.85)                      |
+| `hkp`   | Heading hold: turn duty per count of spread  |
+| `cspd`  | Circle (`c`) forward speed, counts/s         |
+| `ctrn`  | Circle turn duty; larger = tighter circle    |
+| `mspd`  | Move speed, counts/s (150 is about 4.5 cm/s) |
+| `macc`  | How fast moves speed up and slow down        |
+| `trate` | Left/right turn rate, counts/s of spread     |
+| `kacc`  | Filter: IMU acceleration sign (0 = off)      |
+| `kq`    | Filter: higher trusts the encoders more      |
+| `kr`    | Filter: higher trusts the IMU more           |
 
-## 3. Check motor direction
+Live gains reset on restart. Copy the values that work into [robot/config.h](../robot/config.h).
 
-1. With the wheels off the ground, arm with the glove.
-2. Tilt the top forward. **Both wheels must drive forward to catch the fall.** Repeat backward.
-3. If a wheel goes the wrong way, swap its motor wires at the L298N or change its `*_MOTOR_SIGN`.
+The defaults let it wander: it balances while drifting back and forth (`pkp 0`). `still` switches on position hold (`spkp`) and ignores the range sensor, so it stays on one spot; send `still` again to wander. If it shuttles around its spot, lower `spkp`; if it creeps away, raise it.
 
-Restart the Pico between checks.
+The log columns are `ms,state,pitch,rate,target,velocity,duty`. State 1 is balancing.
+
+**Filter:** speed and position come from a Kalman filter. The IMU's forward acceleration predicts them, and the wheel encoders, corrected for body tilt, correct them. If still mode jitters, try `kq 2`; if speed looks noisy, try `kq 0.5`. If moves feel worse with the filter, `kacc 0` checks whether the IMU part is to blame.
+
+## 3. Check arming and motor direction
+
+1. Send `arm` (or press glove button 1).
+2. Hold the chassis still, within 5° of upright and 6° of level, for 2 s. The state turns to `BALANCING` and the eyes open fully.
+3. Tilt the top forward. **Both wheels must drive forward to catch the fall.** Repeat backward.
+4. If a wheel goes the wrong way, flip both its `*_MOTOR_SIGN` and `*_ENCODER_SIGN`.
+5. Send `stop`.
+
+Faults stop the motors:
+
+| State        | Cause                                | Clear with  |
+| ------------ | ------------------------------------ | ----------- |
+| `FALLEN`     | Pitch or roll beyond 32°             | `arm` again |
+| `IMU_LOST`   | No BNO085 orientation for 35 ms      | Restart     |
+| `LOOP_FAULT` | A control tick took over 15 ms       | Restart     |
 
 ## 4. Tune on the floor
 
-Edit [robot/config.h](../robot/config.h) and flash the robot after each change. Use a loose tether, and keep the battery connector in reach.
+Use the bridge (or a loose USB tether), and keep a hand ready to catch it. `stop` or unplugging the battery stops it.
 
-1. Set `SPEED_KP`, `SPEED_KI`, `POSITION_KP` and `ANGLE_KI` to 0, so you tune the angle loop on its own.
-2. Raise `ANGLE_KP` in small steps until it catches a small lean. Then raise `ANGLE_KD` to damp rocking.
-3. If it keeps driving one way, adjust `UPRIGHT_TRIM_DEG` toward its real balance point.
-4. Add back `SPEED_KP`, then `SPEED_KI`, until steady rolling dies away.
-5. Add back `POSITION_KP` slowly. After a push, it should return to where it started.
+1. Send `skp 0`, `ski 0`, `pkp 0` and `aki 0`, so you tune the angle loop on its own.
+2. Raise `akp` in steps of about 0.01 until it catches a small lean but rocks.
+3. Raise `akd` (steps of about 0.0005) until the rocking dies.
+4. If it keeps driving one way, adjust `trim` toward its real balance point.
+5. Set `skp` back to 0.003, then `ski` to 0.0008, until steady rolling dies away.
+6. Set `pkp` back slowly. After a push, it should return to where it started.
 
-- `MAX_DUTY` caps each wheel's PWM.
-- `MAX_LEAN_DEG` caps how far the speed loop may lean the robot.
-- If the output stays maxed out while the robot falls, check the battery, motor polarity and friction before raising gains.
+- Wheels buzz but don't move on small leans: raise `dead`. Twitching at rest: lower it.
+- Duty at `max` while it falls: check the battery and friction before raising gains.
+- To get help tuning, send `log`, run a few seconds, and paste the output.
 
-## 5. Bench commands
+## 5. Drive commands
 
-These serial keys work while the robot is balancing:
+Send the word or its key while the robot is balancing:
 
-| Key       | Action            |
-| --------- | ----------------- |
-| `w` / `s` | Forward / reverse |
-| `a` / `d` | Turn left / right |
-| `x`       | Hold position     |
-| `b`       | Bow               |
-| `g`       | Wiggle            |
-| `p`       | Spin              |
+| Command            | Action                  |
+| ------------------ | ----------------------- |
+| `forward` / `w`    | Forward for 5 s         |
+| `back` / `s`       | Back for 5 s            |
+| `left` / `a`       | Turn left for 5 s       |
+| `right` / `d`      | Turn right for 5 s      |
+| `halt` / `x`       | End the move, hold      |
+| `bow` / `b`        | Bow                     |
+| `wiggle` / `g`     | Wiggle                  |
+| `spin` / `p`       | Spin                    |
+| `circle` / `c`     | Drive one circle        |
 
-- Direction keys expire after 400 ms.
-- Forward and bow need at least 320 mm of clear range.
+- Moves speed up and slow down smoothly. A new command replaces the current one.
+- In still mode it holds its new spot after a move.
+- Forward stops for an obstacle under 250 mm, except in still mode. Bow needs 320 mm of clear range.
 - An obstacle under 200 mm triggers a back-up and a turn of up to 85°. This overrides the keys.
