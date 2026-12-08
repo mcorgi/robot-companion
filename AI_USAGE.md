@@ -565,3 +565,14 @@ It added a parts checklist, a power diagram, a step-by-step first power-up, and 
 > change the code so that you have forwrad backward left right and when the still command is sent it should be perfectly still using the IMU and encoder in kalman filter to make it try to be perfectly still, should be used for movement as well to make sure movement is as perfect as possible, the forward back left right commands should last 5 seconds,  no need for left and right ticks, pulse the current command and gains every 2 seconds
 
 **Output summary:** Claude added a two-state Kalman filter (ground position and speed). The BNO085's forward linear acceleration predicts it, and the wheel encoders, corrected for body tilt, correct it. The speed and position loops now use its output. Moves follow a ramped target path, and left/right turn by moving a heading target that heading hold follows. `forward`/`back`/`left`/`right` (or `w`/`s`/`a`/`d`) each run for 5 s. The telemetry drops the wheel ticks and adds speed, and a pulse every 2 s prints the mode, command and gains. New live gains: `mspd`, `macc`, `trate`, `kacc`, `kq`, `kr`. It updated `docs/testing.md`.
+---
+
+## 36. Clean-up pass
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> Update all stale documetaiton, do a full effort run through to clean up all comments, make code as concise and clear as possible, update AI_USAGE.md, and update all documentation
+
+**Output summary:** Claude restructured `robot/main.c` with no behavior change: motion planning moved into `plan_motion()`, the core 1 loop was split into small helpers (`read_console`, `print_status`, `print_pulse`, `draw_eyes`), an unused telemetry field was dropped and a two-statements-on-one-line slip was fixed. It regrouped `robot/config.h` by topic with the same values. It updated stale comments in `common/protocol.h`, `common/lwipopts.h`, `robot/wireless.h`, `robot/ota.*`, `robot/safety.h`, `robot/behavior.h` and `bridge/main.c`, and removed an unused address macro. In the docs, the README now describes the Kalman filter, modes, console and core layout, and `docs/testing.md` has the current tuning defaults and still-mode steps. All 13 firmware images build without warnings.

@@ -4,10 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Over-the-air update, received through the bridge (see docs/protocol.md).
-// The new image is written to the upper 1 MB of flash. Once its CRC checks
-// out, core 0 copies it over the running program from RAM and reboots.
-// If anything goes wrong, BOOTSEL over USB still works.
+// Over-the-air update through the bridge (see docs/protocol.md). The image is
+// written to the upper 1 MB of flash; once its CRC matches, core 0 copies it
+// over the program from RAM and reboots. BOOTSEL over USB always still works.
 
 // Core 1: handles one LINK_OTA_* packet and fills a LINK_OTA_REPLY.
 // Refuses to start while the robot is armed. Returns the reply length.
@@ -20,6 +19,5 @@ bool ota_ready(void);
 void ota_apply(void) __attribute__((noreturn));
 // Core 0 calls this every tick so core 1 can refuse updates while armed.
 void ota_set_armed(bool armed);
-
 // Core 0, once at boot: true if this boot follows an OTA install. Clears the mark.
 bool ota_just_installed(void);

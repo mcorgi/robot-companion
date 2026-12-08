@@ -3,7 +3,8 @@
 A two-wheeled self-balancing robot controlled by a glove. Every board is a Raspberry Pi Pico W.
 
 - **Robot:**
-  - Balances with cascaded PID, using a BNO085 IMU and wheel encoders.
+  - Balances with cascaded PID. A Kalman filter fuses the BNO085 IMU and the wheel encoders into position and speed.
+  - Wanders in place by default; `still` mode holds one spot. Drives forward, back, left and right on command.
   - Drives two DC motors through an L298N.
   - Backs away from obstacles seen by a VL53L0X range sensor.
   - Shows eyes on an SSD1309 OLED.
@@ -12,7 +13,7 @@ A two-wheeled self-balancing robot controlled by a glove. Every board is a Raspb
   - Tracks hand orientation from an MPU6050 using a complementary filter.
   - Reads four buttons.
   - Sends both to the robot over UDP, 50 times a second.
-- **Bridge (optional):** a third Pico W on the laptop's USB. It relays the robot's serial console over Wi-Fi, so you can monitor, arm and tune it untethered.
+- **Bridge (optional):** a third Pico W on the laptop's USB. It relays the robot's console over Wi-Fi, so you can monitor, drive, tune and update the robot untethered.
 - **Arming:** the robot never drives its motors until glove button 1 is pressed or `arm` is sent.
 
 Glove gestures reach the robot but don't control it yet.
@@ -49,15 +50,15 @@ The Wi-Fi name and password are in [common/protocol.h](common/protocol.h). Flash
    - **Blinking:** joined, but the robot isn't replying.
    - **Solid:** linked.
 2. **Connect the robot's battery.** Its LED turns on when its network is up, and the eyes are slits (motors off).
-3. **Press glove button 1** (or send `arm` over USB). The eyes open halfway, meaning it's armed.
+3. **Press glove button 1** (or send `arm` on the console). The eyes open halfway, meaning it's armed.
 4. **Hold the robot upright and still for 2 seconds.** The eyes open fully and it starts balancing.
-5. **To stop, send `stop` over USB or unplug the robot's battery.**
+5. **To stop, send `stop` or unplug the robot's battery.**
    - Tipping past 32°, losing the IMU or a late control loop cuts the motors. After a fall, arm again; the other faults need a restart.
    - If the glove link drops while balancing, the robot keeps balancing in place.
 
-The robot prints IMU angles, pitch rate, wheel encoder counts and range over USB four times per second. The glove prints its own status line. Gains can be tuned live: see [serial commands](docs/testing.md#2-serial-commands).
+**Console:** the robot's USB port, or the bridge's. It prints the state, angles, speed and range four times a second, and every 2 s the mode, current command and gains. Commands and live gains are in [docs/testing.md](docs/testing.md#2-serial-commands). The glove prints its own status line.
 
-**Wireless console:** plug the bridge into the laptop and open its serial port instead of the robot's. Its LED is off while searching, blinks when joined but the robot isn't replying, and is solid when linked. Everything works as over the robot's USB. Lines starting `[bridge]` come from the bridge itself.
+**Wireless console:** plug the bridge into the laptop and open its serial port. Its LED is off while searching, blinks when joined but the robot isn't replying, and is solid when linked. Lines starting `[bridge]` come from the bridge itself.
 
 ## How the code is organized
 
@@ -68,16 +69,16 @@ robot-companion/
 │   ├── protocol.h         Packet structs, Wi-Fi name/password, addresses
 │   └── lwipopts.h         Settings for lwIP (the SDK's network stack)
 ├── robot/                 Robot firmware -> build/robot.uf2
-│   ├── main.c             Entry point; wires every module together
+│   ├── main.c             Both cores' loops, console commands, motion planning
 │   ├── config.h           All robot pins, PID gains and limits
-│   ├── estimator.c/.h     BNO085 reports -> pitch, roll, yaw and pitch rate
+│   ├── estimator.c/.h     BNO085 reports -> angles, pitch rate, forward accel
 │   ├── imu.c/.h           BNO085 driver (SPI0, SH-2 protocol)
 │   ├── encoder.c/.h       Wheel counts from the PIO decoder
 │   ├── quadrature_encoder.pio  PIO program that decodes encoder A/B signals
-│   ├── balance.c/.h       Cascaded PID: position -> speed -> lean -> motor duty
+│   ├── balance.c/.h       Kalman filter, then position -> speed -> lean -> duty
 │   ├── motor.c/.h         PWM to the L298N
 │   ├── safety.c/.h        Arm / fault state machine
-│   ├── tuning.c/.h        Live gains and serial gain commands
+│   ├── tuning.c/.h        Live gains and the gain commands
 │   ├── ota.c/.h           Over-the-air update: stage, verify, install
 │   ├── behavior.c/.h      Obstacle reaction: hold, back up, turn
 │   ├── distance.c/.h      VL53L0X driver (I2C0)
@@ -92,7 +93,7 @@ robot-companion/
 │   ├── gesture.c/.h       Complementary filter -> hand roll/pitch/yaw
 │   ├── buttons.c/.h       Debounced buttons
 │   └── wireless.c/.h      Joins the robot's Wi-Fi and exchanges packets
-├── bridge/main.c          Laptop-side Pico W: USB serial <-> robot console
+├── bridge/main.c          Laptop-side Pico W: USB <-> robot console, OTA relay
 ├── docs/                  Wiring, testing and protocol guides
 └── .vscode/               VS Code tasks; flash-uf2.ps1 (USB), flash-ota.ps1 (Wi-Fi)
 ```
@@ -106,15 +107,16 @@ CORE 0: balance loop, every 5 ms (robot/main.c: main)
   estimator_poll()   read BNO085 -> pitch, pitch rate        (estimator.c -> imu.c)
   encoder_counts()   read wheel counts from PIO               (encoder.c)
   safety_step()      armed? upright? fallen?                  (safety.c)
-  behavior_step()    obstacle reaction                        (behavior.c)
-  balance_step()     PID -> left/right duty                   (balance.c)
+  plan_motion()      command, obstacle, heading -> request    (main.c, behavior.c)
+  balance_step()     Kalman filter, PID -> left/right duty    (balance.c)
   motor_drive()      PWM to the L298N                         (motor.c)
 
-CORE 1: everything slower (robot/main.c: peripherals)
+CORE 1: everything slower (robot/main.c: core1_main)
   distance_poll()    VL53L0X range                            (distance.c)
   wireless_glove_age()  latest glove packet, arm presses      (wireless.c)
   eyes_status()      draw eyes, 10 times a second             (eyes.c -> display.c)
-  printf / getchar   console over USB and the bridge         (wireless_flush)
+  read_console()     commands and gains, USB or bridge        (main.c, tuning.c)
+  wireless_flush()   console output to the bridge, OTA        (wireless.c, ota.c)
 
 The cores share two small structs, inputs (core 1 -> core 0) and
 telemetry (core 0 -> core 1), copied under a critical section.
@@ -127,7 +129,7 @@ telemetry (core 0 -> core 1), copied under a critical section.
 - **Motors:** hardware PWM, updated once per control tick.
 - **VL53L0X:** polled on core 1. Each measurement takes about 33 ms and isn't time-critical.
 - **Wi-Fi:** interrupt-driven, on core 1. Packets arrive at any time, and the interrupts stay off the balance core.
-- Core 1 updates the OLED, reads serial commands and prints telemetry. Core 0 initializes USB and services its interrupts.
+- Core 1 updates the OLED, reads commands and prints telemetry. Core 0 initializes USB and services its interrupts.
 - **Watchdog:** core 0. If the balance loop hangs, it reboots and latches a fault.
 
 ### Glove: one loop
@@ -148,7 +150,8 @@ Each arrow means "calls into":
 robot/main.c --> estimator --> imu
              --> encoder (+ quadrature_encoder.pio)
              --> safety --> estimator types
-             --> behavior, balance, motor
+             --> behavior, balance --> tuning, motor
+             --> ota (flash, via wireless on core 1)
              --> distance
              --> eyes --> display
              --> wireless --> common/protocol.h, Pico SDK cyw43 + lwIP
@@ -165,7 +168,8 @@ Robot modules read their pins and constants from `robot/config.h`, and glove mod
 
 | To change               | Edit                                   |
 | ----------------------- | -------------------------------------- |
-| PID gains, trim, limits | `robot/config.h`                       |
+| Default gains and trim  | `robot/config.h` (or live: `akp 0.06`) |
+| Move speed and duration | `MOVE_*` in `robot/config.h`           |
 | A pin                   | `robot/config.h` or `glove/config.h`   |
 | Which button arms       | `GLOVE_ARM_BUTTON` in `robot/config.h` |
 | Gesture detection       | `glove/gesture.c`                      |

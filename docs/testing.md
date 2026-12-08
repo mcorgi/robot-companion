@@ -23,7 +23,7 @@ WAIT_UPRIGHT pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 speed
 
 ## 2. Serial commands
 
-Type a command in the serial monitor and press Enter. This works over the robot's USB or, untethered, over the [bridge](../README.md#operating)'s port.
+Type a command in the serial monitor and press Enter, on the robot's USB port or, untethered, the [bridge](../README.md#operating)'s.
 
 | Command          | Action                                 |
 | ---------------- | -------------------------------------- |
@@ -92,8 +92,8 @@ Use the bridge (or a loose USB tether), and keep a hand ready to catch it. `stop
 2. Raise `akp` in steps of about 0.01 until it catches a small lean but rocks.
 3. Raise `akd` (steps of about 0.0005) until the rocking dies.
 4. If it keeps driving one way, adjust `trim` toward its real balance point.
-5. Set `skp` back to 0.003, then `ski` to 0.0008, until steady rolling dies away.
-6. Set `pkp` back slowly. After a push, it should return to where it started.
+5. Set `skp` back to 0.006, then `ski` to 0.003 (the defaults), until steady rolling dies away. This is wander mode.
+6. To hold a spot, send `still` and adjust `spkp`. After a push, it should return to where it started.
 
 - Wheels buzz but don't move on small leans: raise `dead`. Twitching at rest: lower it.
 - Duty at `max` while it falls: check the battery and friction before raising gains.
@@ -118,4 +118,4 @@ Send the word or its key while the robot is balancing:
 - Moves speed up and slow down smoothly. A new command replaces the current one.
 - In still mode it holds its new spot after a move.
 - Forward stops for an obstacle under 250 mm, except in still mode. Bow needs 320 mm of clear range.
-- An obstacle under 200 mm triggers a back-up and a turn of up to 85°. This overrides the keys.
+- Outside still mode, an obstacle under 200 mm triggers a back-up and a turn of up to 85°. This overrides the commands.

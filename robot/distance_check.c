@@ -1,4 +1,4 @@
-// Standalone check for the VL53L0X distance sensor. Prints results over USB serial.
+// Standalone check for the VL53L0X distance sensor. Prints results over USB.
 
 #include <stdio.h>
 

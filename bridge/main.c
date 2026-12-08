@@ -205,7 +205,7 @@ int main(void)
             length = 0;
         }
         if (now - last_send > KEEPALIVE_US) {
-            send_to_robot(line, 0);  // Tells the robot where to send its output.
+            send_to_robot("", 0);  // Keepalive: tells the robot where to send output.
             last_send = now;
         }
 

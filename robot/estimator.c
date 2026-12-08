@@ -20,7 +20,7 @@ bool estimator_start(void)
 
 bool estimator_poll(attitude_t *a)
 {
-    // Read every packet waiting (orientation and gyro can arrive separately).
+    // Read every packet waiting (each report can arrive separately).
     // Each read is a short SPI transfer and never waits for the sensor.
     imu_data_t data = {0};
     for (int i = 0; i < MAX_PACKETS_PER_TICK; ++i) {

@@ -103,6 +103,8 @@ size_t ota_handle(const uint8_t *packet, size_t length, uint8_t *reply)
 }
 
 bool ota_in_progress(void) { return in_progress; }
+bool ota_ready(void) { return ready; }
+void ota_set_armed(bool value) { armed = value; }
 
 bool ota_just_installed(void)
 {
@@ -110,8 +112,6 @@ bool ota_just_installed(void)
     watchdog_hw->scratch[0] = 0;
     return installed;
 }
-bool ota_ready(void) { return ready; }
-void ota_set_armed(bool value) { armed = value; }
 
 // Everything from here runs from RAM: the flash it copies over holds the
 // program itself. The flash_range_* functions also run from RAM.

@@ -1,9 +1,9 @@
 #ifndef LWIPOPTS_H
 #define LWIPOPTS_H
 
-// lwIP settings shared by the robot and glove. Both use the Pico SDK's
+// lwIP settings shared by every board. All use the Pico SDK's
 // pico_cyw43_arch_lwip_threadsafe_background, so lwIP runs without an RTOS.
-// Only UDP is needed for the glove link.
+// Every link is UDP.
 
 #define NO_SYS 1
 #define LWIP_SOCKET 0
@@ -19,10 +19,10 @@
 #define LWIP_ICMP 1
 #define LWIP_RAW 0
 #define LWIP_UDP 1
-#define LWIP_TCP 0          // Turn on when robot/tuning_web.c is written.
+#define LWIP_TCP 0
 #define LWIP_IPV4 1
 #define LWIP_IPV6 0
-#define LWIP_DHCP 0         // The glove uses a fixed address, so no DHCP is needed.
+#define LWIP_DHCP 0         // The glove and bridge use fixed addresses.
 #define LWIP_DNS 0
 #define LWIP_NETIF_STATUS_CALLBACK 1
 #define LWIP_NETIF_LINK_CALLBACK 1

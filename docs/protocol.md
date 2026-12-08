@@ -39,6 +39,7 @@ When you change a struct, change its type tag too and flash both boards. That wa
 | `!ota begin <size> <crc>`  | BEGIN  | Starts, unless armed      |
 | `!ota data <offset> <hex>` | DATA   | Writes 1 KB to staging    |
 | `!ota end`                 | END    | Checks CRC, then installs |
+
 - The bridge prints the reply as `!ota <status> <value>`, or `!ota timeout`. Status 0 is OK; the others are listed in [common/protocol.h](../common/protocol.h).
 - The script resends a chunk that got no reply. The robot acknowledges repeats without rewriting them.
 - The image is staged in the upper 1 MB of flash. After the CRC matches, core 0 stops core 1, copies the image to the start of flash from RAM, and reboots.
