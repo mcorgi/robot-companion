@@ -446,3 +446,29 @@ It added a parts checklist, a power diagram, a step-by-step first power-up, and 
 > forget the fuse and the power switch, and why do  Ineed schottky diode between L298N 5 V and pico vsys? fade the LiPo alarm, and also why do I need the capacitors?
 
 **Output summary:** Claude removed the fuse, switch and LiPo alarm, and unplugging the battery became the stop. The Pico W already has a diode between USB and VSYS. The extra diode only stops USB from back-feeding the L298N's regulator when the battery is off, so it became optional with a rule to connect the battery before USB. The capacitors suppress motor noise and current spikes; they are now optional, to add if the Pico resets or sensors glitch. `README.md` and `docs/testing.md` were updated to match.
+
+---
+
+## 26. Debug the BNO085 bench test
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> let's test only the 9dof IMU rn
+
+> is CS supposed to be shorted to GND or is that normal behavior with the pyulldown
+
+**Output summary:** Claude gave the wiring for the BNO085 alone on the Pico. For "sensor never pulled INT low" it listed checks for 3.3 V at VIN, INT, RST and P0. It explained that the Pico's pull-down is about 50 kΩ, so a reading near 0 Ω means a real short, likely to GND on the neighbouring pin 8.
+
+---
+
+## 27. Review the docs
+
+**Date:** 2026-12-07
+
+**Prompt:**
+
+> make sure all the documentation makes senes, especially wiring diagram
+
+**Output summary:** Claude reviewed `docs/wiring.md`. It made the USB back-feed rule match the emergency stop (unplug the battery, then USB), labeled the diagram as power only, and replaced stale "3V3" and bench-supply wording in the sensor checks.
