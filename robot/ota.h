@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 // Over-the-air update through the bridge (see docs/protocol.md). The image is
-// written to the upper 1 MB of flash; once its CRC matches, core 0 copies it
+// staged above 1 MiB, below the tuning journal. After CRC verification, core 0 copies it
 // over the program from RAM and reboots. BOOTSEL over USB always still works.
 
 // Core 1: handles one LINK_OTA_* packet and fills a LINK_OTA_REPLY.

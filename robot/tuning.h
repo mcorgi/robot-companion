@@ -16,6 +16,9 @@ typedef struct {
 
 extern volatile tuning_t tuning;
 
+void tuning_init(void);   // Restore gains before starting core 1.
+void tuning_service(bool disarmed, bool updating);  // Core 0, after motor outputs.
+
 // Handles "name value" (sets a gain), "gains" (prints them all) and "still"
 // (toggles still mode). Returns false if the line is none of these.
 bool tuning_command(const char *line);

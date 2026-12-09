@@ -71,11 +71,20 @@ add_executable(robot
     robot/behavior.c
     robot/safety.c
     robot/tuning.c
+    robot/tuning_store.c
     robot/ota.c
     robot/distance.c
     robot/wireless.c
 )
 target_include_directories(robot PRIVATE robot common)
+# Rebuild main.c whenever any robot source changes, so `version` shows the
+# image's real build time.
+get_target_property(robot_sources robot SOURCES)
+list(REMOVE_ITEM robot_sources robot/main.c)
+list(TRANSFORM robot_sources PREPEND ${CMAKE_CURRENT_LIST_DIR}/)
+set_source_files_properties(robot/main.c PROPERTIES OBJECT_DEPENDS
+    "${robot_sources};${CMAKE_CURRENT_LIST_DIR}/robot/config.h;${CMAKE_CURRENT_LIST_DIR}/common/protocol.h")
+pico_add_linker_script_override_path(robot ${CMAKE_CURRENT_LIST_DIR}/robot FILES pico_flash_region.ld)
 pico_generate_pio_header(robot ${CMAKE_CURRENT_LIST_DIR}/robot/quadrature_encoder.pio)
 target_link_libraries(robot PRIVATE pico_stdlib pico_multicore hardware_spi
     hardware_i2c hardware_pwm hardware_pio hardware_watchdog hardware_flash pico_flash

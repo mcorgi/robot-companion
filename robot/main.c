@@ -84,8 +84,15 @@ static bool is_move(int key)
     return key == 'w' || key == 's' || key == 'a' || key == 'd';
 }
 
+// The 4 Hz status and 2 s pulse pause for 3 s after each command, so its reply
+// stays on screen; "quiet" turns them off until sent again.
+#define REPLY_HOLD_US 3000000u
+static bool quiet;
+static uint32_t hold_until;
+
 static void handle_line(const char *line, inputs_t *in, uint32_t now, bool *fast_log)
 {
+    hold_until = now + REPLY_HOLD_US;
     if (strcmp(line, " ") == 0 || strcmp(line, "stop") == 0) {
         ++in->disarm_events;
         puts("disarmed");
@@ -95,13 +102,18 @@ static void handle_line(const char *line, inputs_t *in, uint32_t now, bool *fast
     } else if (strcmp(line, "log") == 0) {
         *fast_log = !*fast_log;
         if (*fast_log) puts("ms,state,pitch,rate,target,velocity,duty");
+    } else if (strcmp(line, "quiet") == 0) {
+        quiet = !quiet;
+        puts(quiet ? "quiet: status lines off (send quiet to resume)"
+                   : "quiet off: status lines resume");
     } else if (strcmp(line, "version") == 0) {
         puts("robot firmware built " __DATE__ " " __TIME__);
     } else if (strcmp(line, "help") == 0) {
-        puts("arm | stop (or a lone space) | still | log | gains | version | help\n"
+        puts("arm | stop (or a lone space) | still | log | quiet | gains | version | help\n"
              "move 5 s: forward (w) back (s) left (a) right (d); halt (x) ends it\n"
              "also: circle (c) spin (p) wiggle (g) bow (b)\n"
-             "set a gain: <name> <value>, e.g. akp 0.06 (send gains for the names)");
+             "set a gain: <name> <value>, e.g. akp 0.06 (send gains for the names)\n"
+             "tuning: save <result> | reject <result> | load | history [trial number]");
     } else if (command_key(line)) {
         in->command = command_key(line);
         in->command_us = now;
@@ -115,7 +127,8 @@ static void handle_line(const char *line, inputs_t *in, uint32_t now, bool *fast
 // "no line ending" (they send a whole line at once).
 static void read_console(inputs_t *in, uint32_t now, bool *fast_log)
 {
-    static char line[32];
+    static char line[96];  // Fits a tuning command and its observation.
+    static bool overflow;
     static unsigned length;
     static uint32_t last_char_us;
     int c;
@@ -123,17 +136,22 @@ static void read_console(inputs_t *in, uint32_t now, bool *fast_log)
         last_char_us = now;
         if (c != '\r' && c != '\n') {
             if (length < sizeof line - 1) line[length++] = (char)c;
+            else overflow = true;
             continue;
         }
         if (length) {
             line[length] = 0;
-            handle_line(line, in, now, fast_log);
+            if (overflow) puts("Command too long");
+            else handle_line(line, in, now, fast_log);
+            overflow = false;
             length = 0;
         }
     }
     if (length && now - last_char_us > 30000) {
         line[length] = 0;
-        handle_line(line, in, now, fast_log);
+        if (overflow) puts("Command too long");
+        else handle_line(line, in, now, fast_log);
+        overflow = false;
         length = 0;
     }
 }
@@ -192,6 +210,7 @@ static void draw_eyes(const telemetry_t *t, uint32_t now)
 
 static void core1_main(void)
 {
+    flash_safe_execute_core_init();  // Lets core 0 write a disarmed tuning trial.
     display_init();
     const bool radio = wireless_init();
 
@@ -244,11 +263,13 @@ static void core1_main(void)
             printf("%lu,%d,%.2f,%.1f,%.2f,%.0f,%.3f\n", (unsigned long)(now / 1000),
                    (int)t.state, t.pitch, t.pitch_rate, t.target_pitch, t.velocity, t.duty);
             last_print = now;
-        } else if (!fast_log && now - last_print >= 250000) {
+        }
+        const bool held = quiet || (int32_t)(hold_until - now) > 0;
+        if (!fast_log && !held && now - last_print >= 250000) {
             print_status(&t, now - in.range_us < 150000 ? in.mm : 0);
             last_print = now;
         }
-        if (!fast_log && now - last_pulse >= 2000000) {
+        if (!fast_log && !held && now - last_pulse >= 2000000) {
             print_pulse(&in, now);
             last_pulse = now;
         }
@@ -354,6 +375,7 @@ int main(void)
     stdio_init_all();  // On core 0, which owns the SDK's default alarm pool.
     encoder_init();    // Before core 1 starts Wi-Fi: the encoder PIO program needs address 0.
     critical_section_init(&lock);
+    tuning_init();
     ota_installed = ota_just_installed();
     multicore_launch_core1(core1_main);
     flash_safe_execute_core_init();  // Lets core 1 pause this core to write an OTA image.
@@ -402,8 +424,8 @@ int main(void)
         // stays off; once the image is verified, install it.
         if (ota_in_progress()) watchdog_disable();
         if (ota_ready()) {
-            if (!ota_ready_since) ota_ready_since = now | 1;
-            if (now - ota_ready_since > 300000) {  // Give core 1 time to reply first.
+            if (!ota_ready_since) ota_ready_since = now;
+            else if (now - ota_ready_since > 300000) {  // Give core 1 time to reply first.
                 motor_drive(0, 0);
                 ota_apply();
             }
@@ -443,6 +465,7 @@ int main(void)
             .velocity = controller.velocity, .duty = controller.duty,
         };
         critical_section_exit(&lock);
+        tuning_service(safety.state != BALANCING && !safety.arm_requested, ota_in_progress());
         watchdog_update();
     }
 }

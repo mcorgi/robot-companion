@@ -56,9 +56,14 @@ The Wi-Fi name and password are in [common/protocol.h](common/protocol.h). Flash
    - Tipping past 32°, losing the IMU or a late control loop cuts the motors. After a fall, arm again; the other faults need a restart.
    - If the glove link drops while balancing, the robot keeps balancing in place.
 
-**Console:** the robot's USB port, or the bridge's. It prints the state, angles, speed and range four times a second, and every 2 s the mode, current command and gains. Commands and live gains are in [docs/testing.md](docs/testing.md#2-serial-commands). The glove prints its own status line.
+**Console:** the robot's USB port, or the bridge's. It prints the state, angles, speed and range four times a second, and every 2 s the mode, current command and gains. These status lines pause for 3 s after each command so its reply stays visible, and `quiet` turns them off until sent again. Commands and live gains are in [docs/testing.md](docs/testing.md#2-serial-commands). The glove prints its own status line.
 
 **Wireless console:** plug the bridge into the laptop and open its serial port. Its LED is off while searching, blinks when joined but the robot isn't replying, and is solid when linked. Lines starting `[bridge]` come from the bridge itself.
+
+**Bridge Wi-Fi dropouts.** With the laptop-side Pico W on a breadboard, putting the robot wheels-down on the floor caused telemetry to stop even while disarmed. The bridge printed `[bridge] joined, robot not replying`, then repeatedly printed `[bridge] searching for robot Wi-Fi robot-companion`. Removing the laptop-side Pico W from the breadboard restored the link.
+
+1. Unplug the bridge's USB cable, lift the Pico W off the breadboard with its header pins intact, and reconnect it to the laptop using only the USB data cable. Rest it on a nonconductive surface.
+2. With the robot disarmed and wheels-down, open the bridge's serial port. Send `!id` and check for `!bridge`. Then send `version` and check for the robot's firmware build time and continuing telemetry.
 
 ## How the code is organized
 
@@ -79,6 +84,7 @@ robot-companion/
 │   ├── motor.c/.h         PWM to the L298N
 │   ├── safety.c/.h        Arm / fault state machine
 │   ├── tuning.c/.h        Live gains and the gain commands
+│   ├── tuning_store.c/.h  Saved gains and tuning trial history
 │   ├── ota.c/.h           Over-the-air update: stage, verify, install
 │   ├── behavior.c/.h      Obstacle reaction: hold, back up, turn
 │   ├── distance.c/.h      VL53L0X driver (I2C0)

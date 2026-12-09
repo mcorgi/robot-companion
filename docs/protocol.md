@@ -25,7 +25,7 @@ When you change a struct, change its type tag too and flash both boards. That wa
 ## Bridge console
 
 - Each packet is the tag and then plain console text, up to 512 bytes.
-- The bridge sends each typed line as one `LINK_CONSOLE_IN` packet. It also sends an empty one every 500 ms, so the robot knows where to send its output.
+- The bridge sends each typed line as one `LINK_CONSOLE_IN` packet. It also sends an empty one every 500 ms, so the robot knows where to send its output. The robot answers each empty packet with an empty `LINK_CONSOLE_OUT`, so the bridge stays linked while the console is quiet.
 - The robot sends everything it prints as `LINK_CONSOLE_OUT` packets, until 2 s pass with no packet from the bridge.
 - Lost packets aren't resent: a lost command just needs typing again.
 - Losing the bridge doesn't stop the robot. Send `stop` first, or unplug the battery.
@@ -42,4 +42,4 @@ When you change a struct, change its type tag too and flash both boards. That wa
 
 - The bridge prints the reply as `!ota <status> <value>`, or `!ota timeout`. Status 0 is OK; the others are listed in [common/protocol.h](../common/protocol.h).
 - The script resends a chunk that got no reply. The robot acknowledges repeats without rewriting them.
-- The image is staged in the upper 1 MB of flash. After the CRC matches, core 0 stops core 1, copies the image to the start of flash from RAM, and reboots.
+- The robot stages updates starting at 1 MiB and reserves the final 8 KiB for tuning records. The largest OTA image is 1016 KiB. After the CRC matches, core 0 stops core 1, copies the image to the start of flash from RAM, and reboots.

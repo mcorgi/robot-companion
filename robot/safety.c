@@ -7,8 +7,8 @@
 void safety_step(safety_t *s, uint32_t now, bool fresh, const attitude_t *a,
                  bool wheels_still, bool loop_late, bool arm_press, bool disarm)
 {
-    if (disarm && (s->state == BALANCING || s->state == WAIT_UPRIGHT)) {
-        s->state = WAIT_UPRIGHT;
+    if (disarm) {
+        if (s->state == BALANCING) s->state = WAIT_UPRIGHT;
         s->arm_requested = false;
         s->timing_upright = false;
         return;

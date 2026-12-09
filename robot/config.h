@@ -2,7 +2,7 @@
 #define ROBOT_CONFIG_H
 
 // Robot pins, hardware constants and default gains. Gains can also be changed
-// live over the console (docs/testing.md); copy values that work back here.
+// live over the console and saved on the robot (docs/testing.md).
 // GP23-25 and GP29 belong to the Wi-Fi chip.
 
 // ---- Pins ------------------------------------------------------------------

@@ -45,6 +45,7 @@ static void kalman_step(balance_t *b, float dt, float z, float accel)
 {
     if (!b->started) {
         b->position = z;
+        b->position_target = z;  // Hold the location where balancing starts.
         b->velocity = 0;
         b->p[0][0] = 4.0f, b->p[0][1] = b->p[1][0] = 0, b->p[1][1] = 1e4f;
         b->started = true;

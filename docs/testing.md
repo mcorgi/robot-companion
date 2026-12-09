@@ -32,7 +32,12 @@ Type a command in the serial monitor and press Enter, on the robot's USB port or
 | `still`          | Toggle still mode: holds its spot      |
 | `forward` etc.   | 5 s moves, listed in section 5         |
 | `log`            | Toggle a 50 Hz CSV log for tuning      |
+| `quiet`          | Toggle the status lines off and on     |
 | `gains`          | Print all gains                        |
+| `save <result>`  | Record trial and keep its gains        |
+| `reject <result>` | Record trial and restore prior gains   |
+| `load`           | Restore last good gains                |
+| `history [id]`   | Show latest trial or one by number     |
 | `akp 0.04`       | Set a gain live (names below)          |
 | `version`        | Print the firmware build time          |
 | `help`           | List commands                          |
@@ -60,7 +65,9 @@ Type a command in the serial monitor and press Enter, on the robot's USB port or
 | `kq`    | Filter: higher trusts the encoders more      |
 | `kr`    | Filter: higher trusts the IMU more           |
 
-Live gains reset on restart. Copy the values that work into [robot/config.h](../robot/config.h).
+Gain edits take effect immediately. To keep a trial, send `stop`, wait for the disarmed state, then send `save` followed by your observation (up to 71 ASCII characters). Use `reject` with an observation if the trial was worse. Each entry records the mode, gains tested, changes from the previous accepted set, and your note. `load` discards an unfinished trial. Saving, rejecting, and loading require a disarmed robot outside an OTA update.
+
+On boot the robot loads the last accepted gains, starts in wander mode, and waits for a new arm request. Before the first save it uses the defaults in [robot/config.h](../robot/config.h). Recent trial numbers survive power cycles and firmware updates. Flash rotates in blocks of 16 entries, retaining the latest 16–32 once full. Copy trial output into your bench notes for a permanent history.
 
 The defaults let it wander: it balances while drifting back and forth (`pkp 0`). `still` switches on position hold (`spkp`) and ignores the range sensor, so it stays on one spot; send `still` again to wander. If it shuttles around its spot, lower `spkp`; if it creeps away, raise it.
 
@@ -85,6 +92,16 @@ Faults stop the motors:
 | `LOOP_FAULT` | A control tick took over 15 ms       | Restart     |
 
 ## 4. Tune on the floor
+
+### First still-mode trial
+
+The December 8 baseline at `spkp 0.50` rocked back and forth. In the first 85 still-mode samples before any move command, speed ranged from −358 to +391 counts/s and the robot completed a cycle roughly every 4–5 s. This is the observed starting point.
+
+1. Mark the wheel position on the floor. Send `gains`, select `still` if the mode is wander, and confirm `still 1`. Run the baseline for 20 s without commands. Record peak-to-peak wheel travel and how far the robot ends from the mark. Send `stop` and save the baseline with your observation.
+2. If the starting value is 0.50, try only `spkp 0.35`. This reduces how strongly a position error commands the robot to roll back. Arm at the mark and repeat the same 20 s run. Smaller excursions with comparable final drift would favor the lower value. Its effect still needs measurement.
+3. Send `stop`, then `save <what improved>` or `reject <what got worse>`. Include the measured travel and drift in the note. Use `history` to check the entry. For a persistence check, reboot disarmed and send `gains` and `history`.
+
+### Initial balance-loop tuning
 
 Use the bridge (or a loose USB tether), and keep a hand ready to catch it. `stop` or unplugging the battery stops it.
 

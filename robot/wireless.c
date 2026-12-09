@@ -86,6 +86,12 @@ static void on_receive(void *arg, struct udp_pcb *unused, struct pbuf *p, const 
         bridge_port = port;
         bridge_us = time_us_32();
         have_bridge = true;
+        if (length == 1) {
+            // Answer the keepalive, so the bridge stays linked while the
+            // console is quiet (it rejoins after 2 s without robot output).
+            static const uint8_t alive = LINK_CONSOLE_OUT;
+            reply(&alive, 1, addr, port);
+        }
         critical_section_enter_blocking(&console_lock);
         for (u16_t i = 1; i < length; ++i) {
             unsigned next = (rx_head + 1) % sizeof rx;
