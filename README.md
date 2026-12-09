@@ -4,7 +4,7 @@ A two-wheeled self-balancing robot controlled by a glove. Every board is a Raspb
 
 - **Robot:**
   - Balances with cascaded PID. A Kalman filter fuses the BNO085 IMU and the wheel encoders into position and speed.
-  - Wanders in place by default; `still` mode holds one spot. Drives forward, back, left and right on command.
+  - Wanders in place by default; `still` mode holds one spot. Drives forward and back in four speed gears (up to about 18 cm/s), and steers left and right, on command.
   - Drives two DC motors through an L298N.
   - Backs away from obstacles seen by a VL53L0X range sensor.
   - Shows eyes on an SSD1309 OLED.

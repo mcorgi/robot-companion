@@ -591,3 +591,18 @@ It added a parts checklist, a power diagram, a step-by-step first power-up, and 
 > wait part of the probelm is that when i send serial messages i cant rly see the result because the telmeetry data like outputs so much and so fast it imeidetly gets washed away.
 
 **Output summary:** Claude reviewed the uncommitted tuning-journal work from a ChatGPT session (saved gains and trial history in the last 8 KiB of flash, `save`/`reject`/`load`/`history`) and found it built but not yet installed. It explained that `spkp` only acts in still mode and that `ski` also pulls the robot back to its spot, so 0.50 -> 0.35 changes total position stiffness by only about 15%; it proposed diagnostic runs with `spkp 0` and `ski 0`, and `kacc 0`. It then made the status lines pause for 3 s after each command and added a `quiet` toggle, updating `README.md` and `docs/testing.md`. When `quiet` made the bridge drop the link (it treats 2 s without robot output as a lost robot and rejoins), Claude made the robot answer the bridge's 500 ms keepalive with an empty packet, and noted it in `docs/protocol.md`. Because `version` printed `main.c`'s compile time, it missed changes to other files; `CMakeLists.txt` now rebuilds `main.c` whenever any robot source changes.
+
+**Tuning follow-up:** Over the rest of the session the user ran each trial on the robot and pasted the 50 Hz logs; Claude read them and proposed one change at a time. Kept: `akd 0.0045`, `dead 0.15`, `trim -0.9`, `skp 0.010`. Rejected: `ski 0`, `trim -1.5`/`-1.1`, `akp 0.07`/`0.08`, `akd 0.0055`, `skp 0.012`. Claude committed the work, then made the kept values the defaults in `robot/config.h` and logged the trials in `docs/testing.md`.
+---
+
+## 38. Drive speed gears
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> ok now i need to make functionality to increase the speed of the robot, at least a little. and i forgot to mention this but i think some of the way the imu and stuff and code uses Sensor fusion tell it to do stuff w that, keep in mind of it. Like the kalman filters and stuff. ok basically i need to make the speed more dynamic
+
+**Output summary:** The user chose gears over glove tilt or a single faster speed. Each `w` now raises the gear and each `s` lowers it, from 2 reverse up to 4 forward, `mspd` per gear, capped at 600 counts/s (about 18 cm/s). Steering keeps the gear; other commands, disarming and the 5 s timeout return to gear 0. The balance loop now adds the lean that the speed ramp's acceleration needs (tan(lean) = a/g) to its target, so it leans ahead instead of waiting for the speed loop to fall behind. The forward obstacle stop grows with braking distance at `macc`. No tunable was added, so the flash tuning journal format is unchanged. The Kalman filter already fuses IMU acceleration with the encoders; `kq`/`kr` remain the knobs if speed estimates look noisy or laggy at the higher speeds. README and `docs/testing.md` updated.
+
+**Follow-up:** On the robot, `w` didn't move it. The case blocks the range sensor (its hole was printed too small), so it always read an obstacle: forward was blocked and wander mode kept backing up. Claude added `USE_RANGE_SENSOR 0` and a `range` console toggle that turn obstacle checks off while still showing the reading. It also made the robot say why a drive isn't moving: `not balancing`, `drive ended`, `forward blocked` or `backing up`.

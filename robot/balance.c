@@ -11,7 +11,8 @@
 //                  integrated into a target position.
 //   position P:    pulls the robot onto that path (or onto its spot when the
 //                  request is 0) -> speed command.
-//   speed PI:      speed error -> target lean (lean forward to speed up).
+//   speed PI:      speed error -> target lean (lean forward to speed up),
+//                  plus the lean the ramp's acceleration needs.
 //   angle PID:     lean error -> wheel duty (pitch from the BNO085's fused
 //                  game rotation vector, rate from its gyro).
 
@@ -79,7 +80,11 @@ void balance_step(balance_t *b, float dt, float ground_counts, float accel, floa
 
     // Ramp toward the requested speed, then trace the path it implies.
     const float step = tuning.move_accel * dt;
-    b->speed_ref += limit(speed_request - b->speed_ref, step);
+    const float ramp = limit(speed_request - b->speed_ref, step);
+    b->speed_ref += ramp;
+    // Accelerating at a needs the body leaned so that tan(lean) = a / g; lean
+    // ahead of time instead of waiting for the speed loop to fall behind.
+    const float accel_lean = atanf(ramp / dt / COUNTS_PER_METER / 9.81f) * 57.29578f;
     const float kp = tuning.still ? tuning.still_position_kp : tuning.position_kp;
     if (kp > 0) {
         b->position_target += b->speed_ref * dt;
@@ -95,7 +100,7 @@ void balance_step(balance_t *b, float dt, float ground_counts, float accel, floa
     float speed_error = speed_command - b->velocity;
     float lean = with_integral(tuning.speed_kp * speed_error, &b->speed_i,
                                tuning.speed_ki * speed_error * dt, max_lean);
-    b->target_pitch = tuning.trim_deg + limit(lean + bow, max_lean);
+    b->target_pitch = tuning.trim_deg + limit(lean + accel_lean + bow, max_lean);
     // Positive forward lean requires the wheels to catch up underneath it.
     float error = pitch - b->target_pitch;
     b->duty = with_integral(tuning.angle_kp * error + tuning.angle_kd * rate, &b->angle_i,

@@ -25,8 +25,10 @@
 typedef struct {  // Core 1 -> core 0.
     int mm;                  // Latest range, 0 = none.
     unsigned near_samples;   // Consecutive readings under 200 mm (max 2).
+    bool use_range;          // Obstacle reactions on; "range" toggles it.
     uint32_t range_us, command_us;
     int command;             // Key of the latest movement command, 0 = none.
+    int gear;                // Drive speed in steps of mspd; negative = reverse.
     bool glove_fresh;        // A glove packet arrived within GLOVE_TIMEOUT_US.
     glove_state_t glove;     // Latest glove data, for future glove commands.
     uint32_t arm_events;     // Glove arm presses (while linked) plus "arm".
@@ -84,6 +86,21 @@ static bool is_move(int key)
     return key == 'w' || key == 's' || key == 'a' || key == 'd';
 }
 
+static float gear_speed(int gear)
+{
+    const float speed = gear * tuning.move_speed;
+    return fminf(fmaxf(speed, -MAX_DRIVE_CPS), MAX_DRIVE_CPS);
+}
+
+// Driving forward at this speed stops for anything closer: OBSTACLE_STOP_MM
+// plus the distance it needs to brake at macc.
+static float forward_stop_mm(float speed)
+{
+    return OBSTACLE_STOP_MM + 1000.0f * speed * speed / (2.0f * tuning.move_accel * COUNTS_PER_METER);
+}
+
+static robot_state_t robot_state;  // Core 1's copy, for refusing gears while not balancing.
+
 // The 4 Hz status and 2 s pulse pause for 3 s after each command, so its reply
 // stays on screen; "quiet" turns them off until sent again.
 #define REPLY_HOLD_US 3000000u
@@ -106,18 +123,40 @@ static void handle_line(const char *line, inputs_t *in, uint32_t now, bool *fast
         quiet = !quiet;
         puts(quiet ? "quiet: status lines off (send quiet to resume)"
                    : "quiet off: status lines resume");
+    } else if (strcmp(line, "range") == 0) {
+        in->use_range = !in->use_range;
+        puts(in->use_range ? "range sensor on: obstacles stop and turn it"
+                           : "range sensor off: no obstacle checks (reading still shown)");
     } else if (strcmp(line, "version") == 0) {
         puts("robot firmware built " __DATE__ " " __TIME__);
     } else if (strcmp(line, "help") == 0) {
-        puts("arm | stop (or a lone space) | still | log | quiet | gains | version | help\n"
-             "move 5 s: forward (w) back (s) left (a) right (d); halt (x) ends it\n"
+        puts("arm | stop (or a lone space) | still | range | log | quiet | gains | version | help\n"
+             "drive: forward (w) gears up, back (s) gears down then reverses;\n"
+             "  left (a) right (d) steer; halt (x) stops; a drive ends 5 s after its last key\n"
              "also: circle (c) spin (p) wiggle (g) bow (b)\n"
              "set a gain: <name> <value>, e.g. akp 0.06 (send gains for the names)\n"
              "tuning: save <result> | reject <result> | load | history [trial number]");
     } else if (command_key(line)) {
-        in->command = command_key(line);
+        // Forward and back shift gears; steering keeps the gear, and any other
+        // command stops the drive.
+        const int key = command_key(line);
+        if ((key == 'w' || key == 's') && robot_state != BALANCING) {
+            printf("not balancing (%s): arm it and wait for BALANCING, then shift\n",
+                   state_names[robot_state]);
+            return;
+        }
+        if (key == 'w' && in->gear < MAX_GEAR) ++in->gear;
+        else if (key == 's' && in->gear > -MAX_REVERSE_GEAR) --in->gear;
+        else if (key != 'w' && key != 's' && key != 'a' && key != 'd') in->gear = 0;
+        in->command = key;
         in->command_us = now;
-        printf("command: %s\n", command_name(in->command));
+        if (key == 'w' || key == 's') {
+            const float speed = gear_speed(in->gear);
+            printf("command: %s, gear %d (%.0f counts/s, %.1f cm/s)\n", command_name(key),
+                   in->gear, speed, 100.0f * speed / COUNTS_PER_METER);
+        } else {
+            printf("command: %s\n", command_name(key));
+        }
     } else if (!tuning_command(line)) {
         printf("unknown: '%s' (send help)\n", line);
     }
@@ -191,7 +230,7 @@ static void print_pulse(const inputs_t *in, uint32_t now)
            command_name(in->command));
     const uint32_t age = now - in->command_us;
     if (is_move(in->command) && age < MOVE_MS * 1000u) {
-        printf(", %.1f s left", (MOVE_MS * 1000u - age) / 1e6f);
+        printf(", gear %d, %.1f s left", in->gear, (MOVE_MS * 1000u - age) / 1e6f);
     }
     printf("\n-- ");
     tuning_print();
@@ -214,7 +253,7 @@ static void core1_main(void)
     display_init();
     const bool radio = wireless_init();
 
-    inputs_t in = {0};
+    inputs_t in = {.use_range = USE_RANGE_SENSOR};
     bool ranging = false, fast_log = false, ota_note = ota_installed;
     const uint32_t boot_us = time_us_32();
     absolute_time_t range_retry = get_absolute_time();
@@ -241,14 +280,34 @@ static void core1_main(void)
         }
 
         read_console(&in, now, &fast_log);
-        if (now - in.command_us >= MOVE_MS * 1000u + 100000u) in.command = 0;
+        if (in.command && now - in.command_us >= MOVE_MS * 1000u + 100000u) {
+            if (in.gear) puts("drive ended (5 s since the last key): gear 0");
+            in.command = in.gear = 0;
+        }
         in.glove_fresh = radio && wireless_glove_age(&in.glove) < GLOVE_TIMEOUT_US;
         track_arm_presses(&in);
 
         critical_section_enter_blocking(&lock);
+        robot_state = telemetry.state;
+        if (robot_state != BALANCING) in.gear = 0;  // Every drive starts in gear 0.
         inputs = in;
         const telemetry_t t = telemetry;
         critical_section_exit(&lock);
+
+        // Say why a drive isn't moving: the range sensor overrides it.
+        static bool was_blocked, was_backing;
+        const float speed = gear_speed(in.gear);
+        const int mm = in.use_range && now - in.range_us < 150000 ? in.mm : 0;
+        const bool blocked = t.state == BALANCING && !tuning.still && speed > 0 &&
+                             is_move(in.command) && mm > 0 && mm < forward_stop_mm(speed);
+        if (blocked && !was_blocked) {
+            printf("forward blocked: something at %d mm, gear %d needs %.0f mm clear\n", mm,
+                   in.gear, forward_stop_mm(speed));
+        }
+        const bool backing = t.state == BALANCING && t.motion == BACK_UP;
+        if (backing && !was_backing) printf("obstacle at %d mm: backing up and turning\n", mm);
+        was_blocked = blocked;
+        was_backing = backing;
 
         if (radio) {
             const robot_status_t status = {.state = t.state, .armed = t.arm_requested,
@@ -301,7 +360,8 @@ typedef struct {
 static motion_request_t plan_motion(drive_t *d, const inputs_t *in, const attitude_t *a,
                                     wheel_counts_t wheels, uint32_t now, float dt)
 {
-    const int mm = now - in->range_us < 150000 ? in->mm : 0;
+    // With the range sensor off, mm is 0: nothing blocks, backs up or stops a bow.
+    const int mm = in->use_range && now - in->range_us < 150000 ? in->mm : 0;
     const uint32_t age = now - in->command_us;
     const int cmd = in->command;
     motion_request_t r = {0};
@@ -314,7 +374,7 @@ static motion_request_t plan_motion(drive_t *d, const inputs_t *in, const attitu
         d->behavior.motion = HOLD;
         d->behavior.responded = true;
     } else {
-        behavior_step(&d->behavior, now, a->yaw, mm, in->near_samples >= 2);
+        behavior_step(&d->behavior, now, a->yaw, mm, in->use_range && in->near_samples >= 2);
     }
 
     int steer = 0;  // -1 left, +1 right.
@@ -322,13 +382,14 @@ static motion_request_t plan_motion(drive_t *d, const inputs_t *in, const attitu
     else if (d->behavior.motion == TURN) r.turn = TURN_DUTY;
     else if (cmd == 'p' && age < 1200000) r.turn = TURN_DUTY;
     else if (cmd == 'g' && age < 900000) r.turn = (age / 150000) % 2 ? -TURN_DUTY : TURN_DUTY;
-    else if (cmd == 'b' && age < 600000 && mm >= 320) r.bow = 2.0f * sinf(3.141593f * age / 600000);
+    else if (cmd == 'b' && age < 600000 && (!in->use_range || mm >= 320)) r.bow = 2.0f * sinf(3.141593f * age / 600000);
     else if (is_move(cmd) && age < MOVE_MS * 1000u) {
-        // Forward stops for an obstacle under 250 mm, except in still mode.
-        const bool blocked = !tuning.still && mm > 0 && mm < 250;
-        if (cmd == 'w' && !blocked) r.speed = tuning.move_speed;
-        else if (cmd == 's') r.speed = -tuning.move_speed;
-        else if (cmd == 'a') steer = -1;
+        // Forward stops for an obstacle inside OBSTACLE_STOP_MM plus the
+        // distance it needs to brake at macc, except in still mode.
+        const float speed = gear_speed(in->gear);
+        const bool blocked = !tuning.still && mm > 0 && mm < forward_stop_mm(speed);
+        if (speed < 0 || !blocked) r.speed = speed;
+        if (cmd == 'a') steer = -1;
         else if (cmd == 'd') steer = 1;
     }
 

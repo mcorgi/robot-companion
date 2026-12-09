@@ -27,6 +27,9 @@
 #define RIGHT_MOTOR_IA 18
 
 // VL53L0X time-of-flight range sensor on I2C0.
+// 0 until the case's sensor hole is widened: the sensor sees the case, so
+// obstacle checks would block every drive. "range" turns them on live.
+#define USE_RANGE_SENSOR 0
 #define DISTANCE_I2C i2c0
 #ifndef DISTANCE_I2C_HZ
 #define DISTANCE_I2C_HZ 400000u
@@ -67,21 +70,23 @@
 #ifndef MAX_DUTY  // Hard cap in motor.c; the motor_sweep bench test sets 1.0.
 #define MAX_DUTY 0.85f
 #endif
-#define MOTOR_DEADBAND 0.12f  // Friction offset: the motors stall below ~0.16 duty.
+#define MOTOR_DEADBAND 0.15f  // Friction offset: the motors stall below ~0.16 duty.
 #define CONTROL_PERIOD_US 5000u
 
 // ---- Balance (defaults for the live gains) ---------------------------------
 
 // Tuned live on 2026-12-08. With POSITION_KP 0 it balances and wanders back
 // and forth ("wander" mode); still mode uses STILL_POSITION_KP to hold a spot.
+// Limits found: ANGLE_KP 0.07+ or ANGLE_KD 0.0055 wobbles fast; SPEED_KP 0.012
+// oscillates about 3 times a second.
 #define ANGLE_KP 0.06f
 #define ANGLE_KI 0.0f
-#define ANGLE_KD 0.003f
-#define SPEED_KP 0.006f
+#define ANGLE_KD 0.0045f
+#define SPEED_KP 0.010f
 #define SPEED_KI 0.003f
 #define POSITION_KP 0.0f
 #define STILL_POSITION_KP 0.5f
-#define UPRIGHT_TRIM_DEG -0.6f
+#define UPRIGHT_TRIM_DEG -0.9f
 #define MAX_LEAN_DEG 6.0f
 #define MAX_SPEED_CPS 200.0f  // Most the position loop may ask for.
 
@@ -93,8 +98,12 @@
 
 // ---- Motion ----------------------------------------------------------------
 
-#define MOVE_MS 5000u             // forward/back/left/right run this long.
-#define MOVE_SPEED_CPS 150.0f     // About 4.5 cm/s.
+#define MOVE_MS 5000u             // A drive runs this long after its last command.
+#define MOVE_SPEED_CPS 150.0f     // Speed per gear, about 4.5 cm/s.
+#define MAX_GEAR 4                // Each forward raises the gear, each back lowers it.
+#define MAX_REVERSE_GEAR 2        // Reverse is blind (the range sensor faces forward).
+#define MAX_DRIVE_CPS 600.0f      // About 18 cm/s, whatever the gear and mspd.
+#define OBSTACLE_STOP_MM 250      // Forward stops this far out, plus its braking distance.
 #define MOVE_ACCEL_CPS2 300.0f
 #define TURN_RATE_CPS 200.0f      // left/right: change in left - right counts per second.
 #define HEADING_KP 0.002f         // Turn duty per count of left/right spread error.

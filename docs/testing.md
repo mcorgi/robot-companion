@@ -5,7 +5,7 @@ Do steps 1–3 on USB with the battery on (it powers the sensors) and the wheels
 ```text
 WAIT_UPRIGHT pitch_deg=0.41 roll_deg=-0.20 yaw_deg=1.50 pitch_rate_dps=0.1 speed_cps=0 range_mm=245 duty=0.00
 -- mode wander | command none
--- still 0  akp 0.06  aki 0  akd 0.003  ...
+-- still 0  akp 0.06  aki 0  akd 0.0045  ...
 ```
 
 ## 1. Check sensor directions
@@ -30,7 +30,8 @@ Type a command in the serial monitor and press Enter, on the robot's USB port or
 | `arm`            | Arm (same as glove button 1)           |
 | `stop` or space  | Motors off, disarmed                   |
 | `still`          | Toggle still mode: holds its spot      |
-| `forward` etc.   | 5 s moves, listed in section 5         |
+| `range`          | Toggle obstacle checks (off by default) |
+| `forward` etc.   | Drive in gears, listed in section 5    |
 | `log`            | Toggle a 50 Hz CSV log for tuning      |
 | `quiet`          | Toggle the status lines off and on     |
 | `gains`          | Print all gains                        |
@@ -58,7 +59,7 @@ Type a command in the serial monitor and press Enter, on the robot's USB port or
 | `hkp`   | Heading hold: turn duty per count of spread  |
 | `cspd`  | Circle (`c`) forward speed, counts/s         |
 | `ctrn`  | Circle turn duty; larger = tighter circle    |
-| `mspd`  | Move speed, counts/s (150 is about 4.5 cm/s) |
+| `mspd`  | Speed per gear, counts/s (150 is about 4.5 cm/s) |
 | `macc`  | How fast moves speed up and slow down        |
 | `trate` | Left/right turn rate, counts/s of spread     |
 | `kacc`  | Filter: IMU acceleration sign (0 = off)      |
@@ -101,6 +102,24 @@ The December 8 baseline at `spkp 0.50` rocked back and forth. In the first 85 st
 2. If the starting value is 0.50, try only `spkp 0.35`. This reduces how strongly a position error commands the robot to roll back. Arm at the mark and repeat the same 20 s run. Smaller excursions with comparable final drift would favor the lower value. Its effect still needs measurement.
 3. Send `stop`, then `save <what improved>` or `reject <what got worse>`. Include the measured travel and drift in the note. Use `history` to check the entry. For a persistence check, reboot disarmed and send `gains` and `history`.
 
+### December 8 tuning results
+
+One change at a time, in still mode unless noted. The results became the defaults in `robot/config.h`.
+
+| Change | Result |
+| --- | --- |
+| `ski 0` | Drove forward continuously; `ski` also corrects trim error, so keep 0.003 |
+| `trim -1.5` | Drifted backward with no push |
+| `akp 0.08` (wander) | Fast wobble |
+| `akd 0.0045` (wander) | Swing about halved, tilt tracks target within 0.5–1.4° |
+| `akp 0.07` | Fast wobble bursts when the wheels break loose, even with `akd 0.0055` |
+| `dead 0.15` | Less cruising; wheels free sooner after sticking |
+| `trim -0.9` | Much smaller forward lurch after arming (`-1.1` drifted more) |
+| `skp 0.008`, `0.010` | Rolls shortened from 1–2 s to 0.3–0.5 s |
+| `skp 0.012` | Growing oscillation about 3 times a second |
+
+What remains is stick-slip: the wheels stick while the robot tips 0.5–1°, then hop. Gains can't remove it.
+
 ### Initial balance-loop tuning
 
 Use the bridge (or a loose USB tether), and keep a hand ready to catch it. `stop` or unplugging the battery stops it.
@@ -109,7 +128,7 @@ Use the bridge (or a loose USB tether), and keep a hand ready to catch it. `stop
 2. Raise `akp` in steps of about 0.01 until it catches a small lean but rocks.
 3. Raise `akd` (steps of about 0.0005) until the rocking dies.
 4. If it keeps driving one way, adjust `trim` toward its real balance point.
-5. Set `skp` back to 0.006, then `ski` to 0.003 (the defaults), until steady rolling dies away. This is wander mode.
+5. Set `skp` back to 0.010, then `ski` to 0.003 (the defaults), until steady rolling dies away. This is wander mode.
 6. To hold a spot, send `still` and adjust `spkp`. After a push, it should return to where it started.
 
 - Wheels buzz but don't move on small leans: raise `dead`. Twitching at rest: lower it.
@@ -122,17 +141,23 @@ Send the word or its key while the robot is balancing:
 
 | Command            | Action                  |
 | ------------------ | ----------------------- |
-| `forward` / `w`    | Forward for 5 s         |
-| `back` / `s`       | Back for 5 s            |
-| `left` / `a`       | Turn left for 5 s       |
-| `right` / `d`      | Turn right for 5 s      |
+| `forward` / `w`    | Up one gear             |
+| `back` / `s`       | Down one gear, then reverse |
+| `left` / `a`       | Turn left (keeps the gear) |
+| `right` / `d`      | Turn right (keeps the gear) |
 | `halt` / `x`       | End the move, hold      |
 | `bow` / `b`        | Bow                     |
 | `wiggle` / `g`     | Wiggle                  |
 | `spin` / `p`       | Spin                    |
 | `circle` / `c`     | Drive one circle        |
 
-- Moves speed up and slow down smoothly. A new command replaces the current one.
+- Moves speed up and slow down smoothly. A new command replaces the current one, except that steering keeps the gear.
 - In still mode it holds its new spot after a move.
-- Forward stops for an obstacle under 250 mm, except in still mode. Bow needs 320 mm of clear range.
+- Gears go from 2 reverse up to 4 forward, `mspd` per gear. At the default 150, gear 4 is 600 counts/s, about 18 cm/s, which is also the cap. `w` from a stop starts gear 1, and `w w w` gets to gear 3. The reply shows the gear and speed.
+- A drive ends 5 s after its last `w`, `s`, `a` or `d`, and prints `drive ended`. Any other command, disarming, or `halt` returns to gear 0. Gears only change while BALANCING; otherwise it replies `not balancing`.
+- If the range sensor overrides a drive, it prints `forward blocked` or `backing up` with the distance.
+- While the speed ramps (at `macc`), the robot leans ahead by the angle the acceleration needs, so speeding up and braking don't lurch.
+- Forward stops for an obstacle inside 250 mm plus its braking distance, about 430 mm in gear 4, except in still mode. Bow needs 320 mm of clear range.
+- Try each new gear with a hand ready. If a higher gear rocks or runs at `max` duty, stay in the lower one and paste a log.
 - Outside still mode, an obstacle under 200 mm triggers a back-up and a turn of up to 85°. This overrides the commands.
+- Obstacle checks are off by default (`USE_RANGE_SENSOR 0` in `robot/config.h`) because the case hole is too small and the sensor sees the case. `range` turns them on until reboot. With them off, nothing blocks forward and bow needs no clear range; `range_mm` still shows the reading.
