@@ -606,3 +606,56 @@ It added a parts checklist, a power diagram, a step-by-step first power-up, and 
 **Output summary:** The user chose gears over glove tilt or a single faster speed. Each `w` now raises the gear and each `s` lowers it, from 2 reverse up to 4 forward, `mspd` per gear, capped at 600 counts/s (about 18 cm/s). Steering keeps the gear; other commands, disarming and the 5 s timeout return to gear 0. The balance loop now adds the lean that the speed ramp's acceleration needs (tan(lean) = a/g) to its target, so it leans ahead instead of waiting for the speed loop to fall behind. The forward obstacle stop grows with braking distance at `macc`. No tunable was added, so the flash tuning journal format is unchanged. The Kalman filter already fuses IMU acceleration with the encoders; `kq`/`kr` remain the knobs if speed estimates look noisy or laggy at the higher speeds. README and `docs/testing.md` updated.
 
 **Follow-up:** On the robot, `w` didn't move it. The case blocks the range sensor (its hole was printed too small), so it always read an obstacle: forward was blocked and wander mode kept backing up. Claude added `USE_RANGE_SENSOR 0` and a `range` console toggle that turn obstacle checks off while still showing the reading. It also made the robot say why a drive isn't moving: `not balancing`, `drive ended`, `forward blocked` or `backing up`.
+---
+
+## 39. Idle behavior for wander mode
+
+**Date:** 2026-12-08
+
+**Prompts:**
+
+> i feel like wander mode doesnt rly make it wander, its kinda similar to still mode.
+
+> oo yes thats ok we can make it like be an idle behavior. after this i want to fix the other behaviors
+
+**Output summary:** Claude explained that wander mode had no wandering of its own: it holds zero speed without remembering a spot, and the earlier "wandering" was poor tuning plus false back-ups from the blocked range sensor. After committing the gear work, it added `robot/idle.c`. With no command, circle or obstacle reaction running in wander mode, the robot pauses 3–8 s, then rolls 0.8–1.6 s at `mspd`, turns 30–90° or wiggles, chosen at random. It dead-reckons its position from Kalman wheel travel and IMU yaw, and past half of a 500-count leash (about 15 cm), its rolls head home. The 2 s pulse shows the idle action. `IDLE_WANDER` in `robot/config.h` turns it off.
+
+**Spin fix prompt:**
+
+> i want to fix spin first. right now it only turns like mayb e90 degrees to the right and then stops. i want it to obviously turn 360
+
+**Output summary:** Spin turned for a fixed 1.2 s at `TURN_DUTY`, about 90°. Claude moved circle's yaw tracking into a shared `track_turn()` used by both. Spin now turns at `SPIN_TURN_DUTY` 0.12 until IMU yaw shows 360° (8 s at most). Yaw is summed signed, so wobble cancels instead of counting toward the turn; circle uses the same change.
+
+**Bow fix prompt:**
+
+> yay! yes spin works now. next we need to fix bow, right now it doesnt bow at all.
+
+**Output summary:** The bow added at most 2° of lean for 0.6 s, about the size of the robot's normal rocking, and was clipped together with the speed loop's lean by `lean`. Claude made it 4° over 1.2 s with a smooth sin² profile, added outside the lean limit (capped at `BOW_MAX_DEG` 10°). `bow <degrees>` sets the size from the console for testing, without changing the flash tuning format.
+
+**Bow follow-up:** On the robot the bow still read as "goes forward": the log showed the body tilting about 3.5° but rolling to 650 counts/s, because a forward-only lean accelerates a two-wheeler and the speed loop leaned back against the bow, then braked hard. Claude made the bow a nod, one sine period forward then back (5° over 1 s by default), so the back half brakes the front half. The speed loop now holds its lean while a bow plays.
+
+**Bow follow-up 2:** At `bow 7` over 1 s the log showed an 8° forward tilt, but the robot reached 1270 counts/s and nearly fell after, so it read as rolling. Gravity carries it forward while it leans: speed grows with size times length, distance with size times length squared. Claude shortened the default nod to 500 ms at 7° and made `bow <deg> [ms]` set the length too (300–1500 ms) for testing.
+---
+
+## 40. Forward pushes run away
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> ok lets pause on the borw for now. i think right now i need to tune it some more. when i push it forward like nudge the robot forward it goes rly rly forward. but when i push it back it catches itself pretty quick. i think this is due to the actual weight before very front heavy. ways to counter this, i think maybe tuning forward and backward differently?
+
+**Output summary:** Claude first suspected the lean limit, which is centered on `trim` while the robot balances about 2° further back, so it has less room to lean back. `lean 9` did not fix it. The log showed the target pinned at −9.9° while the tilt stayed 5–6° short at only 0.3–0.4 duty and the speed reached 2000 counts/s: the motors' back-EMF uses up the angle loop's duty at speed, so a fast forward roll can't lean back to brake. Instead of separate forward and backward gains, Claude added a speed feedforward gain `kv` (duty per count/s, default 0, about 0.0002 measured). The tuning journal moved to format v2 for the new gain, so older entries are ignored.
+
+**Follow-up:** `kv 0.0002` caught forward pushes but made the robot oscillate about 3 times a second at rest, growing to ±2000 counts/s. Back-EMF damps the slow rocking, and the feedforward cancelled it at every speed. Claude made `kv` act only on speed beyond `SPEED_FF_FROM_CPS` (400 counts/s), so it engages in runaways and leaves the rocking at rest alone.
+---
+
+## 41. Come back
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> can you add a "come back" functionality? so that the robot will spin until the front faces me and then will come back.
+
+**Output summary:** The robot can't sense where the user is (range sensor off, the glove sends only its own orientation), so Claude made "come back" return to home: where the robot was armed, or wherever `home` was last sent. `robot/homing.c` dead-reckons position from the Kalman filter's wheel travel and IMU yaw. `come` (or `come back`, `r`) turns in place until the robot points within 8° of home, then drives at 300 counts/s while steering toward it, slows near the end and stops within about 3 cm. Since the IMU's mounting decides which way a turn moves yaw, the first turn learns the sign. Other commands cancel it, it gives up after 30 s, and it prints each phase with the distance.

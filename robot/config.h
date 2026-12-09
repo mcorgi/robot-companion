@@ -96,6 +96,13 @@
 #define KF_ACCEL_NOISE 1.0f    // m/s^2: higher trusts the encoders more.
 #define KF_ENCODER_NOISE 2.0f  // counts: higher trusts the IMU more.
 
+// Duty per count/s of wheel speed, added so the motors' back-EMF doesn't eat
+// the angle loop's duty at speed. Dec 8 logs: about 0.0002 (0.36 duty held
+// 2000 counts/s). 0 = off. It applies only to speed beyond SPEED_FF_FROM_CPS:
+// at 0.0002 over all speeds the robot oscillated at rest.
+#define SPEED_FF 0.0f
+#define SPEED_FF_FROM_CPS 400.0f
+
 // ---- Motion ----------------------------------------------------------------
 
 #define MOVE_MS 5000u             // A drive runs this long after its last command.
@@ -107,7 +114,26 @@
 #define MOVE_ACCEL_CPS2 300.0f
 #define TURN_RATE_CPS 200.0f      // left/right: change in left - right counts per second.
 #define HEADING_KP 0.002f         // Turn duty per count of left/right spread error.
-#define TURN_DUTY 0.08f           // Spin, wiggle and the obstacle turn.
+#define TURN_DUTY 0.08f           // Wiggle, idle turns and the obstacle turn.
+// Bow: nod this far forward, then as far back, over this long. While leaning,
+// gravity carries it forward: speed grows with size x length and distance
+// with size x length^2, so a quick nod travels least. "bow <deg> [ms]" sets both.
+#define BOW_DEG 7.0f
+#define BOW_MS 500u
+#define BOW_MAX_DEG 10.0f
+#define SPIN_TURN_DUTY 0.12f      // Spin: one full turn by IMU yaw.
+// Wander mode idles when no command is running: it pauses, then rolls a
+// little at mspd, turns 30-90 deg or wiggles, staying near where it was left.
+#define IDLE_WANDER 1
+#define IDLE_PAUSE_MIN_MS 3000
+#define IDLE_PAUSE_MAX_MS 8000
+#define IDLE_LEASH_COUNTS 500.0f  // About 15 cm; past half of it, rolls head home.
+// "come": turn to face home (where it was armed, or "home"), then drive there.
+#define HOMING_SPEED_CPS 300.0f       // Gear 2, about 9 cm/s.
+#define HOMING_ARRIVE_COUNTS 100.0f   // About 3 cm counts as home.
+#define HOMING_FACE_DEG 8.0f          // Start driving once pointed this close.
+#define HOMING_STEER 0.003f           // Turn duty per degree off course while driving.
+#define HOMING_TIMEOUT_MS 30000u
 #define CIRCLE_SPEED_CPS 200.0f
 #define CIRCLE_TURN_DUTY 0.04f    // Larger = tighter circle.
 

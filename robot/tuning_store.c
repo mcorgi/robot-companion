@@ -5,7 +5,7 @@
 #include "flash_layout.h"
 #include "pico/flash.h"
 
-#define FORMAT_V1 0x54554E31u
+#define FORMAT_V2 0x54554E32u
 #define PAGES_PER_SECTOR (FLASH_SECTOR_SIZE / FLASH_PAGE_SIZE)
 #define PAGE_COUNT (2 * PAGES_PER_SECTOR)
 
@@ -26,7 +26,7 @@ static int find_page(uint32_t id)
     int latest = -1;
     for (unsigned i = 0; i < PAGE_COUNT; ++i) {
         const record_t *r = record_at(i);
-        if (r->format != FORMAT_V1 || !r->trial.id || (id && r->trial.id != id)) continue;
+        if (r->format != FORMAT_V2 || !r->trial.id || (id && r->trial.id != id)) continue;
         if (r->crc != flash_crc32(r, offsetof(record_t, crc))) continue;
         if (latest < 0 || (int32_t)(r->trial.id - record_at(latest)->trial.id) > 0) latest = i;
     }
@@ -68,7 +68,7 @@ bool tuning_store_append(const tuning_trial_t *trial)
     }
     memset(job.data.bytes, 0xff, sizeof job.data.bytes);
     record_t *r = &job.data.record;
-    r->format = FORMAT_V1;
+    r->format = FORMAT_V2;
     r->trial = *trial;
     r->trial.id = latest < 0 ? 1 : record_at(latest)->trial.id + 1;
     if (!r->trial.id) r->trial.id = 1;

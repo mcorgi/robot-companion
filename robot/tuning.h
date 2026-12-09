@@ -11,6 +11,7 @@ typedef struct {
     float heading_kp, circle_speed, circle_turn;
     float move_speed, move_accel, turn_rate;            // forward/back/left/right
     float kf_accel_sign, kf_accel_noise, kf_encoder_noise;
+    float speed_ff;  // Duty per count/s that keeps the wheels at their speed.
     bool still;  // Still mode: hold position, ignore obstacles.
 } tuning_t;
 

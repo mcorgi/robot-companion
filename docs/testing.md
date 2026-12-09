@@ -65,12 +65,13 @@ Type a command in the serial monitor and press Enter, on the robot's USB port or
 | `kacc`  | Filter: IMU acceleration sign (0 = off)      |
 | `kq`    | Filter: higher trusts the encoders more      |
 | `kr`    | Filter: higher trusts the IMU more           |
+| `kv`    | Duty per count/s above 400 that keeps the wheels at speed (0 = off; about 0.0002 measured) |
 
 Gain edits take effect immediately. To keep a trial, send `stop`, wait for the disarmed state, then send `save` followed by your observation (up to 71 ASCII characters). Use `reject` with an observation if the trial was worse. Each entry records the mode, gains tested, changes from the previous accepted set, and your note. `load` discards an unfinished trial. Saving, rejecting, and loading require a disarmed robot outside an OTA update.
 
-On boot the robot loads the last accepted gains, starts in wander mode, and waits for a new arm request. Before the first save it uses the defaults in [robot/config.h](../robot/config.h). Recent trial numbers survive power cycles and firmware updates. Flash rotates in blocks of 16 entries, retaining the latest 16–32 once full. Copy trial output into your bench notes for a permanent history.
+On boot the robot loads the last accepted gains, starts in wander mode, and waits for a new arm request. Before the first save it uses the defaults in [robot/config.h](../robot/config.h). Recent trial numbers survive power cycles and firmware updates. Firmware that adds a gain changes the journal format and ignores older entries, so it starts from the defaults. Flash rotates in blocks of 16 entries, retaining the latest 16–32 once full. Copy trial output into your bench notes for a permanent history.
 
-The defaults let it wander: it balances while drifting back and forth (`pkp 0`). `still` switches on position hold (`spkp`) and ignores the range sensor, so it stays on one spot; send `still` again to wander. If it shuttles around its spot, lower `spkp`; if it creeps away, raise it.
+The defaults let it wander (`pkp 0`): with no command running, it idles. It pauses 3–8 s, then rolls a little at `mspd`, turns 30–90° or wiggles. It tracks its position from wheel travel and yaw, and once it is more than about 7 cm from where it was left, its rolls head back. A command stops idling, and idling resumes from the new spot 5 s later. The 2 s pulse shows `(idle: roll)` and so on. `IDLE_WANDER 0` in `robot/config.h` turns it off. `still` switches on position hold (`spkp`) and ignores the range sensor, so it stays on one spot; send `still` again to wander. If it shuttles around its spot, lower `spkp`; if it creeps away, raise it.
 
 The log columns are `ms,state,pitch,rate,target,velocity,duty`. State 1 is balancing.
 
@@ -117,6 +118,7 @@ One change at a time, in still mode unless noted. The results became the default
 | `trim -0.9` | Much smaller forward lurch after arming (`-1.1` drifted more) |
 | `skp 0.008`, `0.010` | Rolls shortened from 1–2 s to 0.3–0.5 s |
 | `skp 0.012` | Growing oscillation about 3 times a second |
+| `lean 9` | Forward pushes still ran away to 2000 counts/s: tilt stayed 5–6° short of target at only 0.3–0.4 duty (back-EMF), and big lean targets set off violent oscillation. Keep 6 |
 
 What remains is stick-slip: the wheels stick while the robot tips 0.5–1°, then hop. Gains can't remove it.
 
@@ -146,10 +148,12 @@ Send the word or its key while the robot is balancing:
 | `left` / `a`       | Turn left (keeps the gear) |
 | `right` / `d`      | Turn right (keeps the gear) |
 | `halt` / `x`       | End the move, hold      |
-| `bow` / `b`        | Bow                     |
+| `bow` / `b`        | Nod forward, then back (default 7° over 500 ms; `bow 6 400` sets both) |
 | `wiggle` / `g`     | Wiggle                  |
-| `spin` / `p`       | Spin                    |
+| `spin` / `p`       | Spin one full turn (360°, by IMU yaw) |
 | `circle` / `c`     | Drive one circle        |
+| `come` / `r`       | Turn to face home, then drive there |
+| `home`             | Mark this spot as home (default: where it was armed) |
 
 - Moves speed up and slow down smoothly. A new command replaces the current one, except that steering keeps the gear.
 - In still mode it holds its new spot after a move.
@@ -159,5 +163,6 @@ Send the word or its key while the robot is balancing:
 - While the speed ramps (at `macc`), the robot leans ahead by the angle the acceleration needs, so speeding up and braking don't lurch.
 - Forward stops for an obstacle inside 250 mm plus its braking distance, about 430 mm in gear 4, except in still mode. Bow needs 320 mm of clear range.
 - Try each new gear with a hand ready. If a higher gear rocks or runs at `max` duty, stay in the lower one and paste a log.
+- `come` uses dead reckoning, not a sensor: the robot tracks its position from wheel travel (the Kalman filter) and IMU yaw since home. It turns at spin speed until it points within 8° of home, then drives at 300 counts/s, steering toward home and slowing over the last few cm, and stops within about 3 cm. It prints each step with the distance. Any other command cancels it; it gives up after 30 s. The first turn learns which way turning moves the yaw, so the very first `come` may start turning the wrong way for about 10°. Wheel slip and yaw drift add error over long trips.
 - Outside still mode, an obstacle under 200 mm triggers a back-up and a turn of up to 85°. This overrides the commands.
 - Obstacle checks are off by default (`USE_RANGE_SENSOR 0` in `robot/config.h`) because the case hole is too small and the sensor sees the case. `range` turns them on until reboot. With them off, nothing blocks forward and bow needs no clear range; `range_mm` still shows the reading.

@@ -3,8 +3,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// On-flash format v1. Gains follow the parameter table order in tuning.c.
-#define TUNING_GAIN_COUNT 20
+// On-flash format v2 (v1 had no kv). Gains follow the parameter table order
+// in tuning.c; records of another format are ignored.
+#define TUNING_GAIN_COUNT 21
 #define TUNING_NOTE_SIZE 72
 typedef struct {
     uint32_t id;

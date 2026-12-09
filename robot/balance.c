@@ -97,14 +97,27 @@ void balance_step(balance_t *b, float dt, float ground_counts, float accel, floa
     const float speed_command =
         b->speed_ref + limit(kp * (b->position_target - b->position), MAX_SPEED_CPS);
 
-    float speed_error = speed_command - b->velocity;
-    float lean = with_integral(tuning.speed_kp * speed_error, &b->speed_i,
-                               tuning.speed_ki * speed_error * dt, max_lean);
-    b->target_pitch = tuning.trim_deg + limit(lean + accel_lean + bow, max_lean);
+    // During a bow the speed loop holds its lean: otherwise it leans back as
+    // soon as the bow starts rolling, cancelling it. The bow brakes itself.
+    if (bow == 0) {
+        const float speed_error = speed_command - b->velocity;
+        b->held_lean = with_integral(tuning.speed_kp * speed_error, &b->speed_i,
+                                     tuning.speed_ki * speed_error * dt, max_lean);
+    }
+    const float lean = b->held_lean;
+    // The bow goes outside the lean limit, so a bow bigger than `lean` still shows.
+    b->target_pitch = tuning.trim_deg + limit(lean + accel_lean, max_lean) + limit(bow, BOW_MAX_DEG);
     // Positive forward lean requires the wheels to catch up underneath it.
     float error = pitch - b->target_pitch;
     b->duty = with_integral(tuning.angle_kp * error + tuning.angle_kd * rate, &b->angle_i,
                             tuning.angle_ki * error * dt, max_duty);
+    // A spinning motor pushes back in proportion to its speed. Above
+    // SPEED_FF_FROM_CPS, supply the duty that keeps the wheels at speed, so the
+    // angle loop's duty goes into tilting; without it a fast forward roll can't
+    // lean back. Below it the push-back is left alone: it damps the rocking at
+    // rest, and cancelling it there sets off a 3 Hz oscillation.
+    const float fast = fmaxf(fabsf(b->velocity) - SPEED_FF_FROM_CPS, 0.0f);
+    b->duty = limit(b->duty + tuning.speed_ff * copysignf(fast, b->velocity), max_duty);
     turn = limit(turn, max_duty - fabsf(b->duty));
     b->left = compensate(b->duty + turn, tuning.deadband, max_duty);
     b->right = compensate(b->duty - turn, tuning.deadband, max_duty);

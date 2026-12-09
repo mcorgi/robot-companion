@@ -9,6 +9,7 @@ typedef struct {
     // Motion: smoothed speed reference and the path it traces.
     float speed_ref, position_target;
     float speed_i, angle_i;
+    float held_lean;  // Speed loop lean, frozen while a bow plays.
     float target_pitch, duty, left, right;
 } balance_t;
 

@@ -18,7 +18,7 @@ volatile tuning_t tuning = {
     .heading_kp = HEADING_KP, .circle_speed = CIRCLE_SPEED_CPS, .circle_turn = CIRCLE_TURN_DUTY,
     .move_speed = MOVE_SPEED_CPS, .move_accel = MOVE_ACCEL_CPS2, .turn_rate = TURN_RATE_CPS,
     .kf_accel_sign = IMU_ACCEL_SIGN, .kf_accel_noise = KF_ACCEL_NOISE,
-    .kf_encoder_noise = KF_ENCODER_NOISE,
+    .kf_encoder_noise = KF_ENCODER_NOISE, .speed_ff = SPEED_FF,
 };
 
 static const struct {
@@ -37,6 +37,7 @@ static const struct {
     {"macc", &tuning.move_accel, 10, 3000},   {"trate", &tuning.turn_rate, 0, 1000},
     {"kacc", &tuning.kf_accel_sign, -1, 1},   {"kq", &tuning.kf_accel_noise, 0.01f, 20},
     {"kr", &tuning.kf_encoder_noise, 0.1f, 50},
+    {"kv", &tuning.speed_ff, 0, 0.001f},
 };
 #define PARAM_COUNT (sizeof params / sizeof params[0])
 _Static_assert(PARAM_COUNT == TUNING_GAIN_COUNT, "Update tuning journal format for new gains");

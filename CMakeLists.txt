@@ -69,6 +69,8 @@ add_executable(robot
     robot/encoder.c
     robot/balance.c
     robot/behavior.c
+    robot/idle.c
+    robot/homing.c
     robot/safety.c
     robot/tuning.c
     robot/tuning_store.c
