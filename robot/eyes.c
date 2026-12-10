@@ -128,6 +128,17 @@ void eyes_idle(int height, unsigned frame)
     show_pair();
 }
 
+// Still mode at rest: calm and centred, no glances, one slow blink every
+// 4 s at 20 Hz (half, closed, closed, closed, half).
+void eyes_steady(int height, unsigned frame)
+{
+    const unsigned beat = frame % 80;
+    if (beat <= 4) height = (beat == 0 || beat == 4) ? (height + 2) / 2 : 2;
+    reset_eyes();
+    set_height(height, 2);
+    show_pair();
+}
+
 static void stroke_dot(int x, int y)
 {
     for (int dx = -2; dx <= 2; ++dx) {

@@ -7,7 +7,7 @@
 // Every 5 ms:
 //   Kalman filter: IMU forward acceleration predicts position and speed; the
 //                  tilt-corrected wheel encoders correct them.
-//   path:          the requested speed is ramped (at most `macc`) and
+//   path:          the requested speed is ramped smoothly (at most `macc`) and
 //                  integrated into a target position.
 //   position P:    pulls the robot onto that path (or onto its spot when the
 //                  request is 0) -> speed command.
@@ -73,18 +73,23 @@ static void kalman_step(balance_t *b, float dt, float z, float accel)
 }
 
 void balance_step(balance_t *b, float dt, float ground_counts, float accel, float pitch,
-                  float rate, float speed_request, float turn, float bow)
+                  float rate, float speed_request, float max_accel, float turn, float bow)
 {
     const float max_duty = tuning.max_duty, max_lean = tuning.max_lean_deg;
     kalman_step(b, dt, ground_counts, accel);
 
-    // Ramp toward the requested speed, then trace the path it implies.
-    const float step = tuning.move_accel * dt;
-    const float ramp = limit(speed_request - b->speed_ref, step);
-    b->speed_ref += ramp;
+    // Smooth ramp toward the requested speed: the acceleration grows with the
+    // speed gap (up to the ramp limit, macc by default), and itself changes at
+    // most that limit per MOVE_JERK_S.
+    // A full-macc ramp made the lean below jump ~2 deg whenever the request
+    // wobbled (glove tilt is never steady), which rocked the robot at high macc.
+    const float accel_limit = max_accel > 0 ? max_accel : tuning.move_accel;
+    const float wanted = limit((speed_request - b->speed_ref) * MOVE_RESPONSE_PER_S, accel_limit);
+    b->accel_ref += limit(wanted - b->accel_ref, accel_limit / MOVE_JERK_S * dt);
+    b->speed_ref += b->accel_ref * dt;
     // Accelerating at a needs the body leaned so that tan(lean) = a / g; lean
     // ahead of time instead of waiting for the speed loop to fall behind.
-    const float accel_lean = atanf(ramp / dt / COUNTS_PER_METER / 9.81f) * 57.29578f;
+    const float accel_lean = atanf(b->accel_ref / COUNTS_PER_METER / 9.81f) * 57.29578f;
     const float kp = tuning.still ? tuning.still_position_kp : tuning.position_kp;
     if (kp > 0) {
         b->position_target += b->speed_ref * dt;

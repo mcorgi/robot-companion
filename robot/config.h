@@ -50,7 +50,6 @@
 
 // JGA25-371: 44 counts per motor turn (11-line encoder, 4x decoding). Measured
 // 684 counts per wheel turn by hand, so the gearbox is about 15.5:1, not 9.6:1.
-#define COUNTS_PER_MOTOR_TURN 44.0f
 #define COUNTS_PER_WHEEL_TURN 684.0f
 #define WHEEL_DIAMETER_M 0.065f
 #define COUNTS_PER_METER (COUNTS_PER_WHEEL_TURN / (3.14159265f * WHEEL_DIAMETER_M))
@@ -108,6 +107,8 @@
 #define MAX_DRIVE_CPS 1500.0f     // About 45 cm/s: the most any drive asks for (gears, gdrive).
 #define OBSTACLE_STOP_MM 250      // Forward stops this far out, plus its braking distance.
 #define MOVE_ACCEL_CPS2 300.0f
+#define MOVE_RESPONSE_PER_S 2.0f  // Ramp acceleration per count/s of speed gap (below macc).
+#define MOVE_JERK_S 0.25f         // Time for the ramp's acceleration to go from 0 to macc.
 #define TURN_RATE_CPS 200.0f      // left/right: change in left - right counts per second.
 #define HEADING_KP 0.002f         // Turn duty per count of left/right spread error.
 #define TURN_DUTY 0.08f           // Wiggle, idle turns and the obstacle turn.
@@ -118,20 +119,26 @@
 #define BOW_MS 500u
 #define BOW_MAX_DEG 10.0f
 #define SPIN_TURN_DUTY 0.12f      // Spin: one full turn by IMU yaw.
-// Wander mode idles when no command is running: it pauses, then rolls a
-// little at mspd, turns 30-90 deg or wiggles, staying near where it was left.
+// Wander mode idles when no command is running: it pauses, then rolls,
+// turns or wiggles (settings below), staying near where it was left.
 #define IDLE_WANDER 1
-#define IDLE_PAUSE_MIN_MS 3000
-#define IDLE_PAUSE_MAX_MS 8000
-#define IDLE_LEASH_COUNTS 500.0f  // About 15 cm; past half of it, rolls head home.
+#define IDLE_PAUSE_MIN_MS 1000
+#define IDLE_PAUSE_MAX_MS 3000
+#define IDLE_ROLL_CPS 300.0f      // Wander roll speed (0.8-1.6 s each).
+#define IDLE_TURN_MIN_DEG 60      // Wander turns: random angle in this range.
+#define IDLE_TURN_MAX_DEG 180
+#define IDLE_LEASH_COUNTS 1700.0f  // Past half of it (about 25 cm), rolls head home,
+                                  // so it wanders within about a foot.
 // "come": turn to face home (where it was armed, or "home"), then drive there.
 #define HOMING_SPEED_CPS 300.0f       // Gear 2, about 9 cm/s.
 #define HOMING_ARRIVE_COUNTS 100.0f   // About 3 cm counts as home.
 #define HOMING_FACE_DEG 8.0f          // Start driving once pointed this close.
 #define HOMING_STEER 0.003f           // Turn duty per degree off course while driving.
 #define HOMING_TIMEOUT_MS 30000u
-#define CIRCLE_SPEED_CPS 200.0f
-#define CIRCLE_TURN_DUTY 0.04f    // Larger = tighter circle.
+#define CIRCLE_SPEED_CPS 1200.0f
+#define CIRCLE_TURN_DUTY 0.20f    // Larger = tighter circle.
+#define CIRCLE_ACCEL_CPS2 2500.0f // Circle's speed ramp, so it's up to speed early.
+#define STILL_EYE_HEIGHT 26       // Still mode's calmer, shorter eyes (wander: 40).
 
 // ---- Glove -----------------------------------------------------------------
 
@@ -139,27 +146,29 @@
 // older than the timeout counts as no link.
 #define GLOVE_TIMEOUT_US 300000u
 
-// Glove twist steering: twisting the hand left or right (about the glove's
-// yaw axis) turns the robot the same way while the hand moves, then it holds
-// the new heading. "glove" toggles it; "gturn <n>" sets the gain at runtime
-// (negative flips the direction). Left twist reads as positive yaw rate.
-#define GLOVE_STEER_GAIN 8.0f            // Left - right wheel counts per degree of twist.
-#define GLOVE_TWIST_DEADBAND_DPS 15.0f   // Slower hand rotation is ignored (drift, jitter).
-#define GLOVE_RATE_TIMEOUT_US 60000u     // Older gyro readings don't steer.
-#define GLOVE_MAX_LEAD_COUNTS 1500.0f    // Most turn it can owe (about 1 to 2 turns' worth).
+// Glove roll steering: tilting the hand right turns right, left turns left.
+// Within GLOVE_ROLL_DEADBAND_DEG of level is neutral; the turn rate grows
+// linearly to the "gturn" rate at GLOVE_ROLL_FULL_DEG (negative flips it).
+// "glove" toggles glove control.
+#define GLOVE_TURN_CPS 1500.0f           // Full-roll turn rate, left - right counts/s.
+#define GLOVE_ROLL_DEADBAND_DEG 15.0f
+#define GLOVE_ROLL_FULL_DEG 60.0f
+#define HEADING_LEAD_COUNTS 150.0f       // Most the heading target may lead the wheels.
 #define GLOVE_SHAKE_DPS 250.0f           // A shake swings a gyro axis past this both ways
 #define GLOVE_SHAKE_WINDOW_US 500000u    // twice within this,
 #define GLOVE_SHAKE_HOLD_US 800000u      // and the >< face stays this long after.
-#define UWU_MS 2500u                     // Resting shows an uwu face this long,
-#define UWU_GAP_MIN_MS 3000u             // after a random gap of 3
-#define UWU_GAP_MAX_MS 8000u             // to 8 s.
-#define GLOVE_IDLE_HOLD_US 3000000u      // Idle waits this long after the last twist or tilt.
+#define UWU_MS 2500u                     // Wander at rest: an uwu face this long,
+#define UWU_EVERY_MS 8000u               // after every 8 s of rest.
+#define STILL_SLEEP_MS 10000u            // Still mode: dozes off after 10 s of rest.
+#define GLOVE_IDLE_HOLD_US 3000000u      // Idle waits this long after the last glove tilt or roll.
 
 // Glove tilt driving: fingers tipped down drives forward, up drives back.
-// Under GLOVE_PITCH_DEADBAND_DEG is neutral; the speed grows to the "gdrive"
-// speed at GLOVE_PITCH_FULL_DEG. A negative "gdrive" flips the direction.
-#define GLOVE_DRIVE_CPS 300.0f           // Full-tilt speed (gear 2, about 9 cm/s).
+// Hand pitch from flat: within GLOVE_PITCH_DEADBAND_DEG is neutral, then the
+// speed grows linearly to the "gdrive" speed at GLOVE_PITCH_FULL_DEG (fingers
+// down = forward, up = back), capped past that. A negative "gdrive" flips it.
+#define GLOVE_DRIVE_CPS 1200.0f          // Full-tilt speed (about 36 cm/s).
+#define GLOVE_ACCEL_CPS2 1000.0f         // Tilt driving's speed ramp ("gacc"): full reverse ~2.4 s.
 #define GLOVE_PITCH_DEADBAND_DEG 15.0f
-#define GLOVE_PITCH_FULL_DEG 40.0f
+#define GLOVE_PITCH_FULL_DEG 60.0f
 
 #endif

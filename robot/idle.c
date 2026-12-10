@@ -37,8 +37,8 @@ static void begin(idle_t *s, idle_action_t action, uint32_t now, float yaw)
         break;
     }
     case IDLE_TURN:
-        s->angle = uniform(s, 30, 90);
-        s->length_us = 2000000;  // Give up if the turn stalls.
+        s->angle = uniform(s, IDLE_TURN_MIN_DEG, IDLE_TURN_MAX_DEG);
+        s->length_us = 4000000;  // Give up if the turn stalls.
         break;
     case IDLE_WIGGLE:
         s->length_us = 900000;
@@ -68,8 +68,8 @@ void idle_step(idle_t *s, uint32_t now, float position, float yaw_deg, float rol
     switch (s->action) {
     case IDLE_PAUSE:
         if (done) {
-            const uint32_t pick = next_random(s) % 10;  // 50% roll, 30% turn, 20% wiggle.
-            begin(s, pick < 5 ? IDLE_ROLL : pick < 8 ? IDLE_TURN : IDLE_WIGGLE, now, yaw_deg);
+            const uint32_t pick = next_random(s) % 10;  // 50% roll, 40% turn, 10% wiggle.
+            begin(s, pick < 5 ? IDLE_ROLL : pick < 9 ? IDLE_TURN : IDLE_WIGGLE, now, yaw_deg);
             return;
         }
         break;

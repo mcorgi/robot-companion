@@ -1,8 +1,9 @@
-// Glove firmware: reads the MPU6050 and four buttons, tracks hand orientation
+// Glove firmware: reads the MPU6050 and eight buttons, tracks hand orientation
 // and sends it to the robot 50 times a second.
 // It is also the robot's wireless console while its USB port is open on the
 // laptop: lines typed here go to the robot, and the robot's output appears
-// here. "!imu" toggles the glove's own status lines (off by default). It also
+// here. "!imu" toggles the glove's own status lines (off by default), and
+// "!wifi" restarts the Wi-Fi on both boards. It also
 // answers the "!id" and "!ota ..." lines, so "Flash Robot over Wi-Fi"
 // works through it (see docs/protocol.md).
 // Onboard LED: off = searching for the robot's Wi-Fi, blinking = joined but no
@@ -38,7 +39,14 @@ static void glove_command(const char *line, bool *show_imu)
 {
     static uint8_t packet[5 + OTA_CHUNK];
     unsigned length = 0;
-    if (strcmp(line, "!imu") == 0) {
+    if (strcmp(line, "!wifi") == 0) {
+        // Both boards: ask the robot to restart its access point, then restart ours.
+        wireless_console_send("wifi\n", 5);
+        sleep_ms(100);
+        puts(wireless_restart() ? "[glove] Wi-Fi restarted on both boards; rejoining (a few seconds)"
+                                : "[glove] Wi-Fi restart failed");
+        return;
+    } else if (strcmp(line, "!imu") == 0) {
         *show_imu = !*show_imu;
         puts(*show_imu ? "[glove] imu lines on (!imu turns them off)" : "[glove] imu lines off");
         return;
@@ -139,7 +147,7 @@ int main(void)
     motion_t motion;
     gesture_reset(&motion);
     bool imu_ok = false;
-    uint32_t imu_retry = 0, last_buttons = 0, last_send = 0, last_print = 0;
+    uint32_t imu_retry = 0, last_buttons = 0, last_send = 0, last_print = 0, last_wifi_check = 0;
     bool show_imu = false;
 
     for (;;) {
@@ -162,6 +170,10 @@ int main(void)
         }
 
         wireless_poll();
+        if (now - last_wifi_check >= 2000000) {
+            wireless_check();
+            last_wifi_check = now;
+        }
         if (now - last_send >= SEND_PERIOD_US) {
             glove_state_t state = {
                 .type = LINK_GLOVE_STATE,

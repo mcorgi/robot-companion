@@ -1015,3 +1015,282 @@ Both firmwares built without warnings.
 > ok yes it's A, so Y is still to the fingertips, z is down, x is to the left now
 
 **Output summary:** Claude described the expected mounting (+Z up, +Y to the fingertips, +X right) and the two possible flips. For flip A (rolled about the finger axis), it added `IMU_AXIS_SIGN {-1, 1, -1}` to `glove/config.h`. `glove/imu.c` applies it to the accelerometer and gyro as they are read, so the filter, tilt driving, twist steering and shake behave as before without robot changes. It updated `docs/wiring.md`.
+---
+
+## 68. Faster glove driving
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> can we make the maximum forward and backward speed like 2x faster? it's quite limited right now right? make sure to scale with how much the IMU pitches forward and back and cap it when the IMU is pointing directly up or directly down compared to the holding point
+
+**Output summary:** Claude doubled the glove's full-tilt drive speed from 300 to 600 counts/s (about 18 cm/s). It moved full speed from 40° of hand pitch to 90° (fingers straight down or up), so the speed grows linearly from the 15° deadband and is capped past vertical. It updated `robot/config.h`, the `gdrive` help text and `docs/testing.md`.
+---
+
+## 69. Wi-Fi restart on both boards
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> [screenshot of repeated "[CYW43] STALL(0;64-64): timeout" and "send_ethernet failed: -2"] what's happening?
+
+> is there a way to make them both reboot wifi
+
+**Output summary:** Claude explained that the Pico W's Wi-Fi chip had stopped answering, most likely from a supply dip or a wiring short. It added automatic recovery to both boards: every 2 s each one asks the Wi-Fi chip for its MAC address, and after three failures in a row it restarts just the radio. The robot keeps balancing, since Wi-Fi runs on core 1. Manual restarts: `wifi` on the robot's console, and `!wifi` on the glove, which restarts both boards. It updated `docs/testing.md`.
+---
+
+## 70. Faster, linear glove driving
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> actually, it was still pretty slow, can you 2x the speed again and also make the angle to speed ratio be linear, and then 0-100 speed should be 0-60 degrees
+
+**Output summary:** Claude doubled the glove's full-tilt speed again, from 600 to 1200 counts/s (about 36 cm/s). It removed the 15° deadband, so speed is linear in hand tilt from 0 at flat to full speed at 60°, capped past that. It updated `robot/config.h`, the `gdrive` help text and `docs/testing.md`.
+---
+
+## 71. Glove deadband and smooth speed ramp
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> it's kind of slow at going forward after going backward though, is that because in order to make it respond faster it would tilt over?
+
+> make it so you need to go past 15 degrees, if not already, and also at macc 1200 it started oscillating a bit can we fix that
+
+**Output summary:** Claude explained that the slow reversal came mostly from the `macc` speed ramp (a full reversal at 300 counts/s² takes about 8 s), not from tipping. It traced the rocking at `macc 1200` to the bang-bang ramp: any wobble in the requested speed flipped the acceleration lean by about 2° every tick. The ramp is now smooth: the acceleration grows with the speed gap (`MOVE_RESPONSE_PER_S`) and changes at a limited rate (`MOVE_JERK_S`), so the lean target moves continuously. It restored the 15° glove deadband, with full speed at 60°, and updated `robot/config.h`, `robot/balance.*` and `docs/testing.md`.
+---
+
+## 72. Faster glove reversals
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> it turns quickly and very responsively whic his good, but changing forward and back movement is quite slow
+
+**Output summary:** Claude explained that turning skips the speed ramp, while forward/back still ramped at `macc 300` (about 8 s for a full reverse). It gave glove driving its own ramp: `GLOVE_ACCEL_CPS2` (1000 counts/s², about 2.4 s for a full reverse), changeable live with `gacc`. It applies while the glove is driving, including the stop after the hand goes flat. Keyboard moves and homing keep `macc`. `balance_step` now takes a per-request ramp limit. It updated `docs/testing.md`.
+---
+
+## 73. Parameter and animation summary
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> can you clarify all the different tuning parameters you have and all the different screen animations you have in different scenarios
+
+**Output summary:** From the current code, Claude listed every live gain with its default, the separate glove and bow settings, and each eye expression with what triggers it, in priority order.
+
+---
+
+## 74. Steer by hand roll
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> can you make it so turning depends on roll instead? also can you make it so that turning is linear, so no turning at 15 degrees roll but fast at 60 degrees, and then instead of being one to one turning its like, tilting right is turning right and tilting left is turning left
+
+**Output summary:** Claude replaced twist steering, where the robot copied the hand's yaw angle, with rate steering from the hand's roll (the glove's pitch angle, since its IMU sits turned 90°). Within 15° nothing happens, then the turn rate grows linearly to `gturn` (default 1500 left-minus-right counts/s) at 60°. Tilting right turns right, and the turn stops when the hand levels, because the heading target may lead the wheels by at most 150 counts. `gturn` now sets that rate, and a negative value flips it. The twist-only settings were removed. It updated `robot/config.h`, `robot/main.c`, the README and `docs/testing.md`.
+---
+
+## 75. Halt button pauses the glove
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> can you make it so halt means it doesn't take any input from the glove except for arming and disarming, and then pressing halt again lets it take input again
+
+**Output summary:** Claude made glove button 8 a toggle. The first press halts the current move and sets "glove halted": the robot then ignores glove tilt driving, roll steering, shakes and buttons 2-7, and logs each ignored press. Button 1 still arms and disarms. A second press resumes glove input. The 2 s pulse shows `glove halted`, and console commands are unaffected. It updated `robot/main.c`, `docs/wiring.md` and the README.
+---
+
+## 76. Fix the missing uwu face
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> also for some reason the uwu never shows up
+
+**Output summary:** Claude found that the uwu face needed 3-8 s of unbroken rest, and any break restarted the wait. Wander pauses also last only 3-8 s, so the face rarely got its turn, and any momentary break (such as a glove resting rolled past 15°) reset it in still mode. Rest time now adds up across breaks. It added a `uwu` console command that shows the face immediately and a `| resting` tag in the 2 s pulse, and updated `docs/testing.md`.
+---
+
+## 77. Tell wander and still apart
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> does it make a face if you change direction too quickly? also wander and still aren't that clear from each other
+
+> you can have different resting eyes and for wander maybe a foot radius?
+
+**Output summary:** Claude explained that the only motion-triggered face is grumpy, which needs a jolt over 2.5 m/s² (a normal ramped reversal is about 0.3 m/s²). It added `eyes_steady` for still mode at rest (centred, no glances, a slow blink every 4 s), while wander keeps the look-around eyes. Wander's leash went from 500 to 1700 counts, so it heads home past about 25 cm and stays within about a foot. It updated the README and `docs/testing.md`.
+---
+
+## 78. Behavior and eye summaries
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> can you confirm all possible behaviors from all possibilities please?
+
+> there are sleep eyes too, like there's a lot of differnet eye stuff
+
+**Output summary:** From the current code, Claude listed the states and arming conditions, every glove button and motion, the console commands, the order in which overlapping behaviors win, the two modes, and the safety and link behavior. It flagged a gotcha: spin, circle and come back aren't refused while not balancing. It then gave the full list of eye expressions and their triggers in priority order.
+
+---
+
+## 79. Eye rules and clean-up
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> slits is good, shake squeeze is good, asleep is good but make it go asleep if it's in still mode for over 10 seconds, squeeze is good, grumpy is good, uwu should happen only in wander mode, and happens every 8 seconds, happy is good, look around is good (when in wander mode and interrupted by uwu every 8 seconds), steady is good, half open is good, wide awake i sgood, and glancing is good, and then after you modify those things please make the code as clear and concise as possible and update all stale documentaiton
+
+**Output summary:** Claude made dozing still-mode-only after 10 s of rest (`STILL_SLEEP_MS`) and made the uwu face wander-only, 2.5 s after every 8 s of accumulated rest (`UWU_EVERY_MS`, replacing the random 3-8 s gap). `draw_eyes` is now one if/else chain in priority order, with the doze and uwu timers simplified. It fixed stale comments (glove "gestures" and "twist", "four buttons") and replaced the scattered eye paragraphs in `docs/testing.md` with one table of faces. The README's face summary and change table were updated.
+---
+
+## 80. Gain storage, then cut the docs
+
+**Date:** 2026-12-10
+
+**Prompts:**
+
+> no need for that. also, where are all the tuning parameters stored and what do they all do?
+
+> is the code as optimized as you can make it? basically like, as short and concise and clear as possible? also, does the documentation need to be that long? majorly cut it while keeping major details, for example you don't have to say like, on this day this bug occurred, you can just be like, this this date, and then bullet points are what the error was and what the fix was, for example
+
+> oh yeah keep the AI_usage docs obviously
+
+> also wiring does not need that much writing wtf, you are repeating so many connections
+
+**Output summary:**
+- Explained the storage layers: `config.h` defaults, live RAM values, the flash journal loaded at boot, and session-only glove settings.
+- Cut README, wiring, testing and protocol docs from about 7,900 to 2,760 words. Wiring is one pin table per board, with each connection listed once. Tuning history is a dated list of change → result bullets.
+- Left `AI_USAGE.md` intact, as asked.
+---
+
+## 81. Fragments, not sentences
+
+**Date:** 2026-12-10
+
+**Prompts:**
+
+> you can remove the protoboard known issue, and yeah do a run through of all the documentation and look at what can be cut out, for the read me summary and the docs is fine, build and flash is good, operating is good but you don;'t need the console section, code structure is good, to change is good, writing is good, teting and tuning is good, protocol is good, it's just that a lot of these docs don't need these full sentences dyk whta I mean? like obviously don't just genocide the docs but you write so many SENTENCEs
+
+> update AI_usage.md after you are done
+
+**Output summary:**
+- Removed the breadboard known issue and the README console section.
+- Rewrote README, testing, wiring and protocol in fragments and tables instead of full sentences, with the same facts (about 2,390 words in total, down from 2,760).
+- Direction checks are now one Check / Expect / Else table. Wiring power and rules are short bullets.
+- Re-aligned every table to the 69-character limit.
+---
+
+## 82. Drop the README code section
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> i think the code section of the README is not necessary actually you can tell from the file structure
+
+**Output summary:** Removed the README's file tree and per-core notes. Kept the "To change → Edit" table, now titled "Common changes".
+---
+
+## 83. Restore the per-core notes
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> per core actually makes sense to keep, since it tracks what is polling, what is interrupt, and what core does what
+
+**Output summary:** Added a "Cores" table to the README: each part (balance loop, IMU, encoders, motors, range sensor, Wi-Fi, console, eyes) with its core and whether it's polled, interrupt-driven or hardware.
+---
+
+## 84. Check the eyes doc
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> is the eyes section updated
+
+**Output summary:** Compared the eyes table with the `draw_eyes` chain: the faces, order and timings matched. Added the two missing details: the idle wiggle also squeezes, and the `uwu` command overrides every face for 2.5 s.
+---
+
+## 85. Final review
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> wow this looks great, clean, concise, understandable, with the most minimal possible. Am I missing anyting or is there anything you would opitmize further? this does not include adding new features
+
+**Output summary:**
+- Removed the unused `COUNTS_PER_MOTOR_TURN` (only the removed bench tools used it).
+- Added `!imu` to the commands table, and noted in the README that over-Wi-Fi flashing needs one USB flash of each board first.
+- Suggested, not done: splitting `robot/main.c` into console, face and motion files; whether to keep the gain defaults in two places; committing the 16 changed files.
+---
+
+## 86. Glove button table
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> is there a place where the buttons and what they do are stored? if not go to testing and add it in there, also mention that the button order, from buttons 1-8, go from bottom left to top right, with the bottom left being button one and top right being button 8, and keep the concise style
+
+**Output summary:** The button functions were only in the wiring pin table and `button_commands` in `robot/main.c`. Added a "Glove buttons" table to the commands section of `docs/testing.md`, with the layout (1 = bottom left → 8 = top right).
+---
+
+## 87. Livelier wander, mode eyes, faster circle
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> i want wander to turn and move forward and back more often please, and then also make sure the default eyes for wander and still are notieably different, and then making the circle function go way faster
+
+**Output summary:**
+- Wander: pauses 1–3 s (was 3–8 s), and the mix is 50% roll, 40% turn, 10% wiggle (was 50/30/20).
+- Eyes: still mode uses shorter eyes (`STILL_EYE_HEIGHT` 26 vs 40), both at rest and while moving, so the mode shows at a glance.
+- Circle: `cspd` 600 (was 200) and `ctrn` 0.10 (was 0.04), about 2.5× faster per loop, with its own 1500 counts/s² ramp so it reaches speed early.
+- Saved trials override the `cspd`/`ctrn` defaults at boot.
+---
+
+## 88. Faster circle, bigger wander
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> you can make the circle even faster and you can make wander more noticable, 2x both
+
+**Output summary:**
+- Circle: `cspd` 1200 and `ctrn` 0.20 (both doubled), with a 2500 counts/s² ramp. Raised the live `cspd` limit from 600 to `MAX_DRIVE_CPS` (1500).
+- Wander: rolls at `IDLE_ROLL_CPS` 300 (was `mspd` 150), so twice as far, and turns 60–180° (was 30–90°). The idle turn's stall timeout went from 2 s to 4 s.
+- Updated `docs/testing.md`.
+---
+
+## 89. Doc check
+
+**Date:** 2026-12-10
+
+**Prompt:**
+
+> update all documentation, including AI usage, make it as concise as possible and as clear as possible keeping with the theme of the rest of repository, also if not neccessary do not change anything make sure this actually matters
+
+**Output summary:**
+- Checked the docs against the code: all 21 gain defaults, glove, homing, wander and face numbers, both pin maps, the button order and the packet tags matched. Docs left unchanged.
+- Fixed one stale comment in `robot/config.h` (wander "rolls at mspd, turns 30-90 deg").

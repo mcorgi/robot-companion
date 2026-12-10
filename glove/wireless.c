@@ -3,6 +3,7 @@
 #include "lwip/udp.h"
 #include "pico/cyw43_arch.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define RETRY_US 5000000u
@@ -71,6 +72,39 @@ bool wireless_init(void)
     if (pcb) udp_recv(pcb, on_receive, NULL);
     cyw43_arch_lwip_end();
     return pcb != NULL;
+}
+
+bool wireless_restart(void)
+{
+    if (pcb) {
+        cyw43_arch_lwip_begin();
+        udp_remove(pcb);
+        pcb = NULL;
+        cyw43_arch_lwip_end();
+    }
+    cyw43_arch_deinit();
+    have_reply = false;
+    join_next = true;
+    join_error = 0;
+    next_action_us = join_deadline_us = 0;
+    return wireless_init();
+}
+
+// A hung Wi-Fi chip ("[CYW43] STALL ... timeout") stops answering the driver.
+// Asking for its MAC address is a real exchange with the chip, so three failed
+// checks in a row (2 s apart) restart the radio.
+void wireless_check(void)
+{
+    static int failures;
+    uint8_t mac[6];
+    if (pcb && cyw43_wifi_get_mac(&cyw43_state, CYW43_ITF_STA, mac) == 0) {
+        failures = 0;
+        return;
+    }
+    if (++failures < 3) return;
+    failures = 0;
+    puts("[glove] Wi-Fi chip not responding: restarting Wi-Fi");
+    wireless_restart();
 }
 
 bool wireless_joined(void)

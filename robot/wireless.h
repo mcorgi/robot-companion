@@ -12,6 +12,11 @@
 // balance core.
 
 bool wireless_init(void);
+// Stops and restarts the radio (the glove rejoins by itself). Returns true if it's up.
+bool wireless_restart(void);
+// Call every 2 s with whether the radio is up: restarts it if the chip stops
+// responding, or retries a failed start. Returns whether it's up now.
+bool wireless_check(bool running);
 // Microseconds since the last glove packet (UINT32_MAX if never).
 uint32_t wireless_glove_age(glove_state_t *state);
 // Sets what the robot sends back in each reply.

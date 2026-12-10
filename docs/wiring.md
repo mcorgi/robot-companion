@@ -1,246 +1,70 @@
 # Wiring
 
-Both boards are **Raspberry Pi Pico W**. "GPx" is the GPIO number printed on the board, and "pin" is the physical header pin (pin 1 is next to the USB connector, on the GP0 side). GP23, GP24, GP25 and GP29 are used inside the Pico W by the Wi-Fi chip, so nothing connects to them.
-
-Wire with all power disconnected. Follow [First power-up](#first-power-up) before connecting the Pico.
-
-- [Robot](#robot)
-- [Glove](#glove)
-- [Sensor checks](#sensor-checks)
+Pin = Pico header pin (pin 1 next to USB). Also in [robot/config.h](../robot/config.h), [glove/config.h](../glove/config.h).
 
 ## Robot
 
-### Parts checklist
+| Pin | Pico | Connects to                               |
+| --: | ---- | ----------------------------------------- |
+|   1 | GP0  | VL53L0X SDA                               |
+|   2 | GP1  | VL53L0X SCL                               |
+|   4 | GP2  | Left encoder A (yellow)                   |
+|   5 | GP3  | Left encoder B (green)                    |
+|   6 | GP4  | BNO085 SDA (MISO)                         |
+|   7 | GP5  | BNO085 CS                                 |
+|   9 | GP6  | BNO085 SCL (SCK)                          |
+|  10 | GP7  | BNO085 DI (MOSI)                          |
+|  11 | GP8  | Right encoder A (yellow)                  |
+|  12 | GP9  | Right encoder B (green)                   |
+|  14 | GP10 | OLED CLK                                  |
+|  15 | GP11 | OLED DIN                                  |
+|  16 | GP12 | OLED RST                                  |
+|  17 | GP13 | OLED CS                                   |
+|  19 | GP14 | OLED DC                                   |
+|  21 | GP16 | L298N IN1                                 |
+|  22 | GP17 | L298N IN2                                 |
+|  24 | GP18 | L298N IN3                                 |
+|  25 | GP19 | L298N IN4                                 |
+|  26 | GP20 | BNO085 INT                                |
+|  27 | GP21 | BNO085 RST                                |
+|  29 | GP22 | BNO085 P0                                 |
+|  38 | GND  | Common ground (battery, L298N, buck, all) |
+|  39 | VSYS | L298N +5V                                 |
 
-- 3S LiPo, 2200 mAh 50C (11.1 V nominal, 12.6 V full)
-- L298N motor driver module, 5V-enable jumper fitted
-- Buck converter, set to 3.3 V, for the sensors
-- Pico W, BNO085, VL53L0X, OLED, two JGA25-371 encoder motors
-- Optional: Schottky diode (1N5817, SS14 or similar) and noise capacitors, see below
+- **Battery +:** L298N +12V, buck input
+- **Buck 3.3 V:** BNO085 VIN and P1, VL53L0X VIN, OLED VCC, encoder blue wires
+- **Motors:** left OUT1/OUT2, right OUT3/OUT4 (red to the odd output)
 
-### Power
+Rules:
 
-Three supplies, one shared ground:
-
-| Rail    | Made by                 | Feeds                    |
-| ------- | ----------------------- | ------------------------ |
-| Battery | 3S LiPo                 | L298N +12V, buck input   |
-| 5 V     | L298N onboard regulator | Pico VSYS                |
-| 3.3 V   | Buck converter          | IMU, ToF, OLED, encoders |
-
-Power wiring only; signal wires are in the tables below.
-
-```text
-LiPo + --+--> L298N +12V
-         '--> Buck IN+
-
-L298N +5V --> Pico VSYS (pin 39)
-
-Buck OUT+ (3.3 V) --+--> BNO085 VIN and P1
-                    +--> VL53L0X VIN
-                    +--> OLED VCC
-                    '--> Left and right encoder blue wires
-
-GND: LiPo -, L298N GND, buck IN- and OUT-, Pico GND (pin 38)
-     and every sensor and encoder GND all join together.
-```
-
-- **Set the buck to 3.3 V before connecting anything to it.** The encoders and sensors drive Pico pins at their supply voltage, and the Pico's pins are not 5 V tolerant.
-- **Never connect the buck's 3.3 V to Pico pin 36 (3V3 OUT).** That pin is the Pico's own regulator output. Only the grounds are shared.
-- **Keep the L298N's 5V-enable jumper fitted.** Its regulator then makes 5 V from the battery and its +5V terminal becomes an output.
-- **Connect the battery before plugging in USB, and unplug USB first when done.** With USB in and the battery off, USB back-feeds the L298N's regulator. A few seconds (like an emergency stop) is fine; don't leave it that way. A Schottky diode from L298N +5V to VSYS (stripe toward the Pico) removes this rule.
-- On USB alone the Pico runs but the sensors and motors have no power. Connect the battery for any sensor or motor check.
-- Unplugging the battery is the emergency stop. Then unplug USB.
-- The L298N's regulator drops about 7 V feeding the Pico, so it gets warm. If it's too hot to touch after 5 minutes, feed VSYS from a separate 5 V buck instead.
-- If the Pico resets or sensors glitch when the motors run, add a 0.1 µF ceramic capacitor across each motor's terminals and a 470 µF (25 V or more) capacitor across L298N +12V and GND, + to +12V.
-- Use 18–20 AWG wire from the battery to the L298N. Signal wires can be thinner.
-- Stop at 10.5 V (3.5 V per cell), measured with a multimeter. Charge only with a balance charger.
-
-### First power-up
-
-1. Wire only the battery, L298N +12V, buck input and grounds. No Pico or sensors yet.
-2. Connect the battery. Turn the buck's trim pot until its output reads **3.3 V**. Check the L298N's +5V reads about 5 V.
-3. Disconnect the battery. Wire VSYS, the 3.3 V rail and every signal from the tables below.
-4. With the battery off, check with a multimeter that neither 3.3 V nor battery + is shorted to GND.
-5. Connect the battery without USB. The display shows closed eyes and a drifting Z, and the Pico's LED turns on once its network is up. Then run the [sensor checks](#sensor-checks).
-
-### Robot pin map
-
-| Pico W   | Pin  | Connects to                             |
-| -------- | ---: | --------------------------------------- |
-| GP0      | 1    | VL53L0X SDA (I2C0)                      |
-| GP1      | 2    | VL53L0X SCL (I2C0)                      |
-| GP2      | 4    | Left encoder A (yellow)                 |
-| GP3      | 5    | Left encoder B (green)                  |
-| GP4      | 6    | BNO085 SDA, used as MISO (SPI0 RX)      |
-| GP5      | 7    | BNO085 CS                               |
-| GP6      | 9    | BNO085 SCL, used as SCK (SPI0 SCK)      |
-| GP7      | 10   | BNO085 DI, used as MOSI (SPI0 TX)       |
-| GP8      | 11   | Right encoder A (yellow)                |
-| GP9      | 12   | Right encoder B (green)                 |
-| GP10     | 14   | OLED CLK (SPI1 SCK)                     |
-| GP11     | 15   | OLED DIN (SPI1 TX)                      |
-| GP12     | 16   | OLED RST                                |
-| GP13     | 17   | OLED CS                                 |
-| GP14     | 19   | OLED DC                                 |
-| GP16     | 21   | L298N IN1 (left motor)                  |
-| GP17     | 22   | L298N IN2 (left motor)                  |
-| GP18     | 24   | L298N IN3 (right motor)                 |
-| GP19     | 25   | L298N IN4 (right motor)                 |
-| GP20     | 26   | BNO085 INT                              |
-| GP21     | 27   | BNO085 RST                              |
-| GP22     | 29   | BNO085 P0 (WAKE)                        |
-| 3V3(OUT) | 36   | Not connected (sensors use the buck)    |
-| VSYS     | 39   | L298N +5V                               |
-| GND      | 38   | Common ground (any GND pin)             |
-
-All pin numbers are also in [robot/config.h](../robot/config.h).
-
-### L298N motor driver
-
-| L298N            | Connects to                             |
-| ---------------- | --------------------------------------- |
-| +12V             | Battery +                               |
-| GND              | Common ground                           |
-| +5V              | Pico VSYS (pin 39)                      |
-| 5V-enable jumper | Leave fitted                            |
-| ENA, ENB jumpers | Leave fitted                            |
-| IN1, IN2         | GP16, GP17                              |
-| IN3, IN4         | GP18, GP19                              |
-| OUT1, OUT2       | Left motor: red to OUT1, white to OUT2  |
-| OUT3, OUT4       | Right motor: red to OUT3, white to OUT4 |
-
-- Speed is set through IN1–IN4, so ENA and ENB stay enabled by their jumpers.
-- The L298N treats anything above 2.3 V as a logic high, so the Pico's 3.3 V outputs drive it directly.
-- The Pico's GPIOs default to pulled-low inputs at power-up and reset, so the motors stay off until the firmware starts.
-- The firmware runs 20 kHz PWM on one input of each pair while holding the other low.
-- The L298 loses about 2 V inside the chip, so the motors see at most about 10 V. `MAX_DUTY` in [robot/config.h](../robot/config.h) limits this further.
-- If a wheel spins the wrong way, swap that motor's two wires or change its `*_MOTOR_SIGN`.
-
-### Wheel encoders
-
-| Harness wire     | Left wheel       | Right wheel      |
-| ---------------- | ---------------- | ---------------- |
-| Red, motor +     | L298N OUT1       | L298N OUT3       |
-| White, motor âˆ’   | L298N OUT2       | L298N OUT4       |
-| Blue, encoder +  | Buck 3.3 V       | Buck 3.3 V       |
-| Black, encoder âˆ’ | GND              | GND              |
-| Yellow, A        | GP2 (pin 4)      | GP8 (pin 11)     |
-| Green, B         | GP3 (pin 5)      | GP9 (pin 12)     |
-
-Power the encoders from 3.3 V, not 5 V, because the Pico's inputs are not 5 V tolerant. A and B must be on consecutive GPIOs (A, then A + 1), because the PIO decoder reads them as a pair.
-
-### BNO085 IMU (Adafruit breakout)
-
-| Breakout       | Pico W           |
-| -------------- | ---------------- |
-| VIN            | Buck 3.3 V       |
-| GND            | GND              |
-| SDA (SPI MISO) | GP4 (pin 6)      |
-| CS             | GP5 (pin 7)      |
-| SCL (SPI SCK)  | GP6 (pin 9)      |
-| DI (SPI MOSI)  | GP7 (pin 10)     |
-| INT            | GP20 (pin 26)    |
-| RST            | GP21 (pin 27)    |
-| P0             | GP22 (pin 29)    |
-| P1             | Buck 3.3 V       |
-| BT, 3Vo        | Not connected    |
-
-- VIN must be 3.3 V. On the [Adafruit breakout](https://github.com/adafruit/Adafruit-BNO08x-PCB) the SDA/MISO pull-up goes to VIN, so 5 V there would reach GP4.
-- It runs in SPI mode (3 MHz) because it feeds the 200 Hz balance loop: a report read takes under 0.1 ms, against over 1 ms on I2C.
-- The sensor picks SPI mode when RST rises with both P0 and P1 high. P1 is tied high. P0 is driven high by the firmware before it releases RST, and afterwards serves as the WAKE line.
-- INT, RST and P0 must all be wired. The firmware won't build with any of them set to `-1`.
-- Keep the SPI wires short (under about 15 cm).
-- Mount it rigidly with +Z up, +X forward and +Y along the axle toward the left wheel.
-
-### VL53L0X distance sensor
-
-| Breakout     | Pico W           |
-| ------------ | ---------------- |
-| VIN          | Buck 3.3 V       |
-| GND          | GND              |
-| SDA          | GP0 (pin 1)      |
-| SCL          | GP1 (pin 2)      |
-| XSHUT, GPIO1 | Not connected    |
-
-- Face the sensor forward with a clear view.
-- It has the I2C0 bus to itself.
-- Add 4.7 kÎ© pull-ups to 3.3 V on SDA and SCL if the breakout lacks them.
-
-### Waveshare 2.42" OLED (SSD1309, 4-wire SPI)
-
-| OLED | Cable color | Pico W           |
-| ---- | ----------- | ---------------- |
-| VCC  | Red         | Buck 3.3 V       |
-| GND  | Black       | GND              |
-| DIN  | Blue        | GP11 (pin 15)    |
-| CLK  | Yellow      | GP10 (pin 14)    |
-| CS   | Orange      | GP13 (pin 17)    |
-| DC   | Green       | GP14 (pin 19)    |
-| RST  | White       | GP12 (pin 16)    |
-
-Use the module's factory-default SPI mode. If your cable colors differ, follow the labels printed on the OLED.
+- Buck set to 3.3 V before connecting; never to pin 36
+- L298N ENA, ENB, 5V-enable jumpers fitted
+- Battery before USB; unplug USB first
+- Pico resets when motors run: 470 µF across L298N +12V/GND
+- BNO085: +Z up, +X forward; SPI wires under 15 cm
 
 ## Glove
 
-### Glove pin map
+| Pin | Pico     | Connects to                         |
+| --: | -------- | ----------------------------------- |
+|   6 | GP4      | MPU6050 SDA                         |
+|   7 | GP5      | MPU6050 SCL                         |
+|   9 | GP6      | MPU6050 INT                         |
+|  12 | GP9      | Button 8: halt / resume glove input |
+|  13 | GND      | Buttons 6–8                         |
+|  14 | GP10     | Button 7: circle                    |
+|  16 | GP12     | Button 6: spin                      |
+|  25 | GP19     | Button 1: arm / disarm              |
+|  27 | GP21     | Button 2: still / wander            |
+|  28 | GND      | Buttons 1–3                         |
+|  29 | GP22     | Button 3: wiggle                    |
+|  31 | GP26     | Button 4: set home                  |
+|  33 | GND      | Buttons 4–5                         |
+|  34 | GP28     | Button 5: come back                 |
+|  36 | 3V3(OUT) | MPU6050 VCC                         |
+|  38 | GND      | MPU6050 GND                         |
+|  39 | VSYS     | Battery + (when not on USB)         |
 
-| Pico W   | Pin  | Connects to                                     |
-| -------- | ---: | ----------------------------------------------- |
-| GP4      | 6    | MPU6050 SDA (I2C0)                              |
-| GP5      | 7    | MPU6050 SCL (I2C0)                              |
-| GP6      | 9    | MPU6050 INT                                     |
-| GP9      | 12   | Button 8: halt (ends the current move)          |
-| GP10     | 14   | Button 7: circle                                |
-| GP12     | 16   | Button 6: spin                                  |
-| GP19     | 25   | Button 1: arm / disarm                          |
-| GP21     | 27   | Button 2: still / wander                        |
-| GP22     | 29   | Button 3: wiggle                                |
-| GP26     | 31   | Button 4: set home (this spot is home)          |
-| GP28     | 34   | Button 5: come back                             |
-| 3V3(OUT) | 36   | MPU6050 VCC                                     |
-| GND      | 13   | Buttons 6-8                                     |
-| GND      | 28   | Buttons 1-3 (pin 33 for 4-5)                    |
-| GND      | 38   | MPU6050 GND                                     |
-| VSYS     | 39   | Battery +, 1.8–5.5 V (when not on USB)          |
-
-All pin numbers are also in [glove/config.h](../glove/config.h).
-
-### MPU6050 (GY-521 style breakout)
-
-| Breakout | Pico W                            |
-| -------- | --------------------------------- |
-| VCC      | 3V3(OUT), pin 36                  |
-| GND      | GND                               |
-| SCL      | GP5 (pin 7)                       |
-| SDA      | GP4 (pin 6)                       |
-| INT      | GP6 (pin 9)                       |
-| AD0      | GND or unconnected (address 0x68) |
-| XDA, XCL | Not connected                     |
-
-Mount it flat and rigid on the back of the hand, upside down: chip side toward the hand, Y arrow to the fingertips (X then points to the thumb side). If you mount it another way, change `IMU_AXIS_SIGN` in [glove/config.h](../glove/config.h). The firmware measures the gyro's zero offset when the glove powers up, so keep the hand still for the first second.
-
-### Buttons
-
-Each two-pin button connects between its GPIO and GND. Five are on the pins 21-40 side and three on the other side, clear of the IMU's pins (6, 7, 9). Pins 18-23 are left free. Don't add resistors: the firmware turns on the Pico's internal pull-ups, so a pin reads low while its button is pressed, and a change must hold for 20 ms to count (debounce). There are no buttons for forward, back, left or right: the glove's IMU drives and steers.
-
-Each press runs the console command named in the pin map, and the robot's console shows `glove button N: <command>`. Button 1 sends `stop` while the robot is armed and `arm` otherwise.
-
-### Glove power
-
-- **USB:** plug the Pico W into a USB power bank.
-- **Battery:** connect a single-cell LiPo (3.7 V) or 3×AA pack to VSYS (pin 39) and GND, through a switch.
-- If USB will also be plugged in while the battery is connected, add a Schottky diode in the battery lead (cathode toward VSYS).
-
-## Sensor checks
-
-With the battery on, the robot's own status lines show whether each part is alive:
-
-- **IMU:** `pitch_deg` and `roll_deg` follow a tilt; `nan` means no BNO085 reports. Check 3.3 V at VIN, then INT, RST and P0, that P1 is tied to 3.3 V, then MISO (SDA), SCK (SCL), MOSI (DI) and CS.
-- **Range:** `range_mm` follows a hand 100–300 mm in front of the sensor. `nan` means no VL53L0X: check power and SDA/SCL.
-- **OLED:** the closed eyes and drifting Z appear at power-up. Dark: check 3.3 V at the OLED. Lit but garbled: check DC on GP14.
-- **Motors and encoders:** see the direction check in [testing.md](testing.md#3-check-arming-and-motor-direction). Duty shown but no motion: check the battery, the common ground and the ENA/ENB jumpers.
-
-The standalone bench images used during bring-up (IMU, ToF, OLED, motor + encoder, motor sweep, position hold and the staged system checks) were removed once the hardware was finished. To use one again, restore it from commit `cc2a7f0`, for example `git checkout cc2a7f0 -- robot/motor_check.c`, along with its `add_executable` block in that commit's `CMakeLists.txt` and its task in `.vscode/tasks.json`.
-
-The glove's own status line (send `!imu` on its serial port to turn it on) shows its IMU, orientation, buttons and link.
+- Buttons: no resistors (internal pull-ups, active low, 20 ms debounce)
+- MPU6050: chip side down on the back of the hand, Y arrow to fingertips (`IMU_AXIS_SIGN`)
+- Hand still for 1 s at power-up

@@ -1,5 +1,7 @@
 #include "wireless.h"
 
+#include <stdio.h>
+
 #include "lwip/udp.h"
 #include "pico/critical_section.h"
 #include "pico/cyw43_arch.h"
@@ -110,9 +112,8 @@ static void on_receive(void *arg, struct udp_pcb *unused, struct pbuf *p, const 
     pbuf_free(p);
 }
 
-bool wireless_init(void)
+static bool start_radio(void)
 {
-    critical_section_init(&console_lock);
     if (cyw43_arch_init()) return false;
     cyw43_wifi_ap_set_channel(&cyw43_state, LINK_WIFI_CHANNEL);
     cyw43_arch_enable_ap_mode(LINK_SSID, LINK_PASSWORD, CYW43_AUTH_WPA2_AES_PSK);
@@ -121,12 +122,49 @@ bool wireless_init(void)
     udp_bind(pcb, IP_ANY_TYPE, LINK_UDP_PORT);
     udp_recv(pcb, on_receive, NULL);
     cyw43_arch_lwip_end();
+    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, true);  // LED on: network is up.
+    return true;
+}
+
+bool wireless_init(void)
+{
+    critical_section_init(&console_lock);
 #if PICO_STDIO_ENABLE_CRLF_SUPPORT
     stdio_set_translate_crlf(&console_driver, false);  // The bridge adds CR itself.
 #endif
     stdio_set_driver_enabled(&console_driver, true);
-    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, true);  // LED on: network is up.
-    return true;
+    return start_radio();
+}
+
+bool wireless_restart(void)
+{
+    if (pcb) {
+        cyw43_arch_lwip_begin();
+        udp_remove(pcb);
+        pcb = NULL;
+        cyw43_arch_lwip_end();
+        cyw43_arch_deinit();
+    }
+    ota_length = 0;
+    have_glove = have_bridge = false;
+    return start_radio();
+}
+
+// A hung Wi-Fi chip ("[CYW43] STALL ... timeout") stops answering the driver.
+// Asking for its MAC address is a real exchange with the chip, so three failed
+// checks in a row (2 s apart) restart the radio. Also retries a failed start.
+bool wireless_check(bool running)
+{
+    static int failures;
+    uint8_t mac[6];
+    if (running && cyw43_wifi_get_mac(&cyw43_state, CYW43_ITF_AP, mac) == 0) {
+        failures = 0;
+        return true;
+    }
+    if (running && ++failures < 3) return true;
+    failures = 0;
+    puts(running ? "[wifi] chip not responding: restarting Wi-Fi" : "[wifi] starting Wi-Fi");
+    return wireless_restart();
 }
 
 void wireless_flush(void)

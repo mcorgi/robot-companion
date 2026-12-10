@@ -32,7 +32,7 @@ static const struct {
     {"spkp", &tuning.still_position_kp, 0, 10},
     {"trim", &tuning.trim_deg, -10, 10},      {"lean", &tuning.max_lean_deg, 0, 15},
     {"dead", &tuning.deadband, 0, 0.4f},      {"max", &tuning.max_duty, 0, MAX_DUTY},
-    {"hkp", &tuning.heading_kp, 0, 0.01f},    {"cspd", &tuning.circle_speed, 0, 600},
+    {"hkp", &tuning.heading_kp, 0, 0.01f},    {"cspd", &tuning.circle_speed, 0, MAX_DRIVE_CPS},
     {"ctrn", &tuning.circle_turn, 0, 0.3f},   {"mspd", &tuning.move_speed, 0, 600},
     {"macc", &tuning.move_accel, 10, 3000},   {"trate", &tuning.turn_rate, 0, 1000},
     {"kacc", &tuning.kf_accel_sign, -1, 1},   {"kq", &tuning.kf_accel_noise, 0.01f, 20},

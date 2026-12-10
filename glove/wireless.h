@@ -10,6 +10,10 @@
 // received by the Wi-Fi driver's interrupt.
 
 bool wireless_init(void);
+// Stops and restarts the radio; it then rejoins the robot by itself.
+bool wireless_restart(void);
+// Call every 2 s: restarts the radio if the Wi-Fi chip stops responding.
+void wireless_check(void);
 // Call from the main loop: (re)starts joining the robot's Wi-Fi when needed.
 void wireless_poll(void);
 bool wireless_joined(void);
