@@ -27,7 +27,7 @@ Type a command in the serial monitor and press Enter, on the robot's USB port or
 
 | Command          | Action                                 |
 | ---------------- | -------------------------------------- |
-| `arm`            | Arm (same as glove button 1)           |
+| `arm`            | Arm (glove button 1 toggles arm/stop)  |
 | `stop` or space  | Disarm, stop the motors, and close the eyes |
 | `still`          | Toggle position hold. While quietly balancing, the eyes glance and blink together. |
 | `range`          | Toggle obstacle checks (off by default) |

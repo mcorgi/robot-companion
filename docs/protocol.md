@@ -18,7 +18,8 @@
 - Both are packed structs, sent as raw bytes. Both boards are the same chip, so the layout matches.
 - Lost packets aren't resent. The next one arrives 20 ms later anyway.
 - The robot treats the glove as gone after 300 ms without a packet.
-- An arm press is detected when button 1's press counter changes, so a press still counts even if some packets are lost.
+- The glove sends a press counter for each of its 8 buttons. A press is detected when its counter changes, so it still counts even if some packets are lost.
+- The glove packet's tag is `0xA2`. Older 4-button firmware used `0xA1`; a robot and glove with different button counts ignore each other's packets (wrong length), so flash both.
 
 When you change a struct, change its type tag too and flash both boards. That way old firmware ignores the new packets instead of misreading them.
 

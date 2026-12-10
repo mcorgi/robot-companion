@@ -261,22 +261,32 @@ static void read_console(inputs_t *in, uint32_t now, bool *fast_log)
     }
 }
 
-// Turns glove arm-button presses into events. Presses made while the link was
-// down are ignored, so an old press can never arm the robot later.
-static void track_arm_presses(inputs_t *in)
+static bool robot_armed;  // Core 1's copy, for the arm/disarm button.
+
+// Each glove button runs a console command. Button 1 toggles: stop when armed,
+// arm otherwise. Presses made while the link was down are ignored, so an old
+// press can never arm the robot later.
+static const char *const button_commands[GLOVE_BUTTONS] = {
+    NULL, "still", "wiggle", "home", "come", "spin", "circle", "halt"};
+
+static void glove_buttons(inputs_t *in, uint32_t now, bool *fast_log)
 {
     static bool have_baseline;
-    static uint8_t baseline;
-    const uint8_t presses = in->glove.presses[GLOVE_ARM_BUTTON];
+    static uint8_t baseline[GLOVE_BUTTONS];
     if (!in->glove_fresh) {
         have_baseline = false;
-    } else if (!have_baseline) {
-        baseline = presses;
-        have_baseline = true;
-    } else if (presses != baseline) {
-        in->arm_events += (uint8_t)(presses - baseline);
-        baseline = presses;
+        return;
     }
+    for (int i = 0; i < GLOVE_BUTTONS; ++i) {
+        const uint8_t presses = in->glove.presses[i];
+        if (have_baseline && presses != baseline[i]) {
+            const char *command = i == 0 ? (robot_armed ? "stop" : "arm") : button_commands[i];
+            printf("glove button %d: %s\n", i + 1, command);
+            handle_line(command, in, now, fast_log);
+        }
+        baseline[i] = presses;
+    }
+    have_baseline = true;
 }
 
 static void print_status(const telemetry_t *t, int range_mm)
@@ -471,10 +481,11 @@ static void core1_main(void)
         const uint32_t glove_age = radio ? wireless_glove_age(&in.glove) : UINT32_MAX;
         in.glove_fresh = glove_age < GLOVE_TIMEOUT_US;
         in.glove_rate_fresh = glove_age < GLOVE_RATE_TIMEOUT_US;
-        track_arm_presses(&in);
+        glove_buttons(&in, now, &fast_log);
 
         critical_section_enter_blocking(&lock);
         robot_state = telemetry.state;
+        robot_armed = telemetry.arm_requested || telemetry.state == BALANCING;
         if (robot_state != BALANCING) in.gear = 0;  // Every drive starts in gear 0.
         inputs = in;
         const telemetry_t t = telemetry;

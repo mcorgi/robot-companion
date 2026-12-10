@@ -68,9 +68,11 @@ bool imu_read(imu_sample_t *s)
         i2c_read_timeout_us(IMU_I2C, IMU_I2C_ADDRESS, raw, 14, false, TIMEOUT_US) != 14) {
         return false;
     }
+    // Flip axes to the reference mounting, so everything downstream is the same.
+    static const float sign[3] = IMU_AXIS_SIGN;
     for (int i = 0; i < 3; ++i) {
-        s->accel_g[i] = (int16_t)(raw[2 * i] << 8 | raw[2 * i + 1]) / 8192.0f;
-        s->gyro_dps[i] = (int16_t)(raw[8 + 2 * i] << 8 | raw[9 + 2 * i]) / 32.8f;
+        s->accel_g[i] = sign[i] * (int16_t)(raw[2 * i] << 8 | raw[2 * i + 1]) / 8192.0f;
+        s->gyro_dps[i] = sign[i] * (int16_t)(raw[8 + 2 * i] << 8 | raw[9 + 2 * i]) / 32.8f;
     }
     s->time_us = ready_us;
     return true;

@@ -896,3 +896,122 @@ Claude also updated the docs:
 - **docs/wiring.md:** fixed garbled characters (`Â°`, `â€“`).
 
 Both firmwares built without warnings.
+
+---
+
+## 58. Trim tasks and plan glove buttons
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> you can drop all the unnecessary tasks, right now we should only need flash over wifi, the glove code, and the robot code, glove code is the one with the IMU and the buttons, what pins should the buttons be connected ? what commands should have buttons?
+
+**Output summary:** Claude removed the **Compile Project** task, which left **Flash Robot**, **Flash Glove** and **Flash Robot over Wi-Fi (via glove)**. It gave the button pins (GP10-GP13, each to GND, no resistors) and proposed a mapping: arm, stop, still/wander and glove control on/off.
+---
+
+## 59. Seven glove buttons
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> no need to remove glove control, that will just be arm and disarm, have still and wander, stop, wiggle, spin, come back, and home
+
+> wait we can add buttons, just make sure to button them all on the side with higher pins numbers and also make sure it doesn't conflict with the IMU i2c pins
+
+**Output summary:** Claude moved the glove buttons to GP16-GP22 (Pico pins 21-29, away from the IMU on GP4-GP6) and raised the count to seven. The glove packet now carries seven press counters under a new tag, `0xA2`. On the robot, each press runs a console command: button 1 sends `stop` when armed and `arm` otherwise, then still/wander, halt, wiggle, spin, come back and home. It updated `docs/wiring.md`, the README, `docs/protocol.md` and `docs/testing.md`.
+---
+
+## 60. Button spec
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> Assign gpio pins for buttons (2 pin) with internal pull up and read for low singal (with debounce added). they should be on the side of the pico with higher numbers and assign movement functions as you see fit (no buttons for left right forward back since thats for the imu). spec we want a button for arm/disarm, wander/still, wiggle, setting home, come back, spin, circle
+
+**Output summary:** Claude kept GP16-GP22 (Pico pins 21-29) and confirmed the glove reads them active low, with internal pull-ups and a 20 ms debounce. It changed the commands to the spec, in order: arm/disarm, still/wander, wiggle, set home, come back, spin, circle (circle replaced halt). It updated the glove pin comments, `docs/wiring.md` and the README.
+---
+
+## 61. Halt button
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> we can also do halt as part of button too
+
+**Output summary:** Claude added an eighth button, halt, on GP26 (Pico pin 31; GP23-25 belong to the Wi-Fi chip), with GND at pin 33. The glove packet now has 8 press counters. It updated the glove pins, the robot's button list, `docs/wiring.md`, `docs/protocol.md` and the README.
+---
+
+## 62. Free pins 21-23
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> oh wait cannot use pins 21 22 23, remap those pins
+
+**Output summary:** Claude read these as physical pins 21-23 (GP16, GP17 and a GND). It moved the eight glove buttons to GP18-GP22 and GP26-GP28 (pins 24-34), with grounds at pins 28 and 33, and updated `glove/config.h` and `docs/wiring.md`.
+---
+
+## 63. Space out the buttons
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> is it possible for you to space them out the buttons are a little big
+
+> using the other side of the board is also possible
+
+**Output summary:** Claude spread the eight buttons across both header sides with a free pin beside each. Buttons 1-5 (arm/disarm, still/wander, wiggle, set home, come back) went on GP18, 20, 22, 26, 28 (pins 24, 26, 29, 31, 34), and buttons 6-8 (spin, circle, halt) on GP10, 12, 14 (pins 14, 16, 19), clear of the IMU. It updated `glove/config.h` and `docs/wiring.md`.
+---
+
+## 64. Chosen button pins and IMU wiring
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> use 25, 27, 29, 31, 41, 19, 17, 15, and also tell me the IMU wiring
+
+**Output summary:** Claude set the buttons to Pico pins 25, 27, 29, 31, 19, 17 and 15 (GP19, 21, 22, 26, 14, 13, 11). The Pico W has no pin 41 (pins 41-43 are the SWD debug pads, not GPIOs), so button 5 went on pin 34 (GP28) for now. It gave the MPU6050 wiring and updated `glove/config.h` and `docs/wiring.md`.
+---
+
+## 65. Free pins 18-20
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> wait also don't use pins 18 19 20 sorry lol
+
+**Output summary:** Claude moved button 6 (spin) from pin 19 to pin 11 (GP8) and the ground for buttons 6-8 from pin 18 to pin 13, leaving pins 18-23 free. It updated `glove/config.h` and `docs/wiring.md`.
+---
+
+## 66. Low-side button pins
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> use 16 14 12 for that side
+
+**Output summary:** Claude moved buttons 6-8 (spin, circle, halt) to Pico pins 16, 14 and 12 (GP12, GP10, GP9), sharing GND pin 13, and updated `glove/config.h` and `docs/wiring.md`.
+---
+
+## 67. Glove IMU flipped
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> wait, I need to change the orientation of the glove IMU rin for hardware reasons, what's your current orientation setup
+
+> ok, so I just flipped te board upside down, what's the new orientations? i want to confirm what you would write if the board is flipped
+
+> ok yes it's A, so Y is still to the fingertips, z is down, x is to the left now
+
+**Output summary:** Claude described the expected mounting (+Z up, +Y to the fingertips, +X right) and the two possible flips. For flip A (rolled about the finger axis), it added `IMU_AXIS_SIGN {-1, 1, -1}` to `glove/config.h`. `glove/imu.c` applies it to the accelerometer and gyro as they are read, so the filter, tilt driving, twist steering and shake behave as before without robot changes. It updated `docs/wiring.md`.

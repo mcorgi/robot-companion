@@ -190,12 +190,18 @@ Use the module's factory-default SPI mode. If your cable colors differ, follow t
 | GP4      | 6    | MPU6050 SDA (I2C0)                              |
 | GP5      | 7    | MPU6050 SCL (I2C0)                              |
 | GP6      | 9    | MPU6050 INT                                     |
-| GP10     | 14   | Button 1 (arms the robot)                       |
-| GP11     | 15   | Button 2                                        |
-| GP12     | 16   | Button 3                                        |
-| GP13     | 17   | Button 4                                        |
+| GP9      | 12   | Button 8: halt (ends the current move)          |
+| GP10     | 14   | Button 7: circle                                |
+| GP12     | 16   | Button 6: spin                                  |
+| GP19     | 25   | Button 1: arm / disarm                          |
+| GP21     | 27   | Button 2: still / wander                        |
+| GP22     | 29   | Button 3: wiggle                                |
+| GP26     | 31   | Button 4: set home (this spot is home)          |
+| GP28     | 34   | Button 5: come back                             |
 | 3V3(OUT) | 36   | MPU6050 VCC                                     |
-| GND      | 38   | MPU6050 GND and all buttons (any GND pin works) |
+| GND      | 13   | Buttons 6-8                                     |
+| GND      | 28   | Buttons 1-3 (pin 33 for 4-5)                    |
+| GND      | 38   | MPU6050 GND                                     |
 | VSYS     | 39   | Battery +, 1.8–5.5 V (when not on USB)          |
 
 All pin numbers are also in [glove/config.h](../glove/config.h).
@@ -212,11 +218,13 @@ All pin numbers are also in [glove/config.h](../glove/config.h).
 | AD0      | GND or unconnected (address 0x68) |
 | XDA, XCL | Not connected                     |
 
-Mount it flat and rigid on the back of the hand. The firmware measures the gyro's zero offset when the glove powers up, so keep the hand still for the first second.
+Mount it flat and rigid on the back of the hand, upside down: chip side toward the hand, Y arrow to the fingertips (X then points to the thumb side). If you mount it another way, change `IMU_AXIS_SIGN` in [glove/config.h](../glove/config.h). The firmware measures the gyro's zero offset when the glove powers up, so keep the hand still for the first second.
 
 ### Buttons
 
-Each button connects between its GPIO and GND. Don't add resistors: the firmware turns on the Pico's internal pull-ups, so a pin reads low while its button is pressed.
+Each two-pin button connects between its GPIO and GND. Five are on the pins 21-40 side and three on the other side, clear of the IMU's pins (6, 7, 9). Pins 18-23 are left free. Don't add resistors: the firmware turns on the Pico's internal pull-ups, so a pin reads low while its button is pressed, and a change must hold for 20 ms to count (debounce). There are no buttons for forward, back, left or right: the glove's IMU drives and steers.
+
+Each press runs the console command named in the pin map, and the robot's console shows `glove button N: <command>`. Button 1 sends `stop` while the robot is armed and `arm` otherwise.
 
 ### Glove power
 

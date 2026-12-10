@@ -11,12 +11,12 @@ A two-wheeled self-balancing robot controlled by a glove. Every board is a Raspb
   - Hosts its own Wi-Fi network.
 - **Glove:**
   - Tracks hand orientation from an MPU6050 using a complementary filter.
-  - Reads four buttons.
+  - Reads eight buttons: arm/disarm, still/wander, wiggle, set home, come back, spin, circle and halt.
   - Sends both to the robot over UDP, 50 times a second.
   - Doubles as the laptop's bridge: while its USB port is open in a serial monitor, lines typed there go to the robot and the robot's replies come back, so you can monitor, drive, tune and update the robot untethered. `!imu` shows the glove's own readings.
-- **Arming:** the robot never drives its motors until glove button 1 is pressed or `arm` is sent.
+- **Arming:** the robot never drives its motors until glove button 1 is pressed or `arm` is sent. Button 1 again disarms it.
 
-Twisting the glove hand left or right steers the robot, tipping the fingers down or up drives it forward or back (`glove` turns both off), and shaking the glove makes it squeeze its eyes. The buttons other than button 1 don't control it yet.
+Twisting the glove hand left or right steers the robot, tipping the fingers down or up drives it forward or back (`glove` turns both off), and shaking the glove makes it squeeze its eyes. Each button runs one console command; see [docs/wiring.md](docs/wiring.md#glove-pin-map).
 
 - [docs/wiring.md](docs/wiring.md): pin maps, power and sensor checks
 - [docs/testing.md](docs/testing.md): direction checks and PID tuning
@@ -175,10 +175,10 @@ Robot modules read their pins and constants from `robot/config.h`, and glove mod
 | Default gains and trim  | `robot/config.h` (or live: `akp 0.06`) |
 | Move speed and duration | `MOVE_*` in `robot/config.h`           |
 | A pin                   | `robot/config.h` or `glove/config.h`   |
-| Which button arms       | `GLOVE_ARM_BUTTON` in `robot/config.h` |
+| What each button does   | `button_commands` in `robot/main.c`    |
 | Hand angle filtering    | `glove/gesture.c`                      |
-| Glove steering and tilt | `GLOVE_*` in `robot/config.h`, `plan_motion` in `robot/main.c` |
-| Shake and uwu faces     | `GLOVE_SHAKE_*`, `UWU_*` in `robot/config.h`, `draw_eyes` in `robot/main.c` |
+| Glove steering and tilt | `GLOVE_*` in config, `plan_motion`     |
+| Shake and uwu faces     | `GLOVE_SHAKE_*`, `UWU_*`, `draw_eyes`  |
 | Eye shapes              | `robot/eyes.c`                         |
 | Obstacle reaction       | `robot/behavior.c`                     |
 | Wi-Fi name / password   | `common/protocol.h`                    |

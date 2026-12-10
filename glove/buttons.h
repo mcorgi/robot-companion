@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 
-#define BUTTON_COUNT 4
+#include "protocol.h"
+
+#define BUTTON_COUNT GLOVE_BUTTONS
 
 // Active-low buttons with internal pull-ups. Polled rather than interrupt-driven
 // because contact bounce would fire a burst of interrupts on every press.

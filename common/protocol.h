@@ -24,7 +24,8 @@
 
 // Glove: a glove_state_t every 20 ms, answered with a robot_status_t. Change a
 // tag whenever its struct changes, so old firmware ignores the new packets.
-#define LINK_GLOVE_STATE 0xA1
+#define LINK_GLOVE_STATE 0xA2  // 0xA1 had 4 buttons; the length check catches the rest.
+#define GLOVE_BUTTONS 8  // At most 8: buttons_held is one byte.
 #define LINK_ROBOT_STATUS 0xB1
 
 // Bridge console (the glove, relaying the laptop): the tag, then up to
@@ -51,7 +52,7 @@ enum { OTA_OK, OTA_ARMED, OTA_TOO_BIG, OTA_NOT_STARTED, OTA_BAD_OFFSET, OTA_CRC_
 typedef struct __attribute__((packed)) {
     uint8_t type;                         // LINK_GLOVE_STATE
     uint8_t buttons_held;                 // Bit n is set while button n+1 is held.
-    uint8_t presses[4];                   // Presses per button since boot, wrapping.
+    uint8_t presses[GLOVE_BUTTONS];       // Presses per button since boot, wrapping.
     bool imu_ok;
     float roll_deg, pitch_deg, yaw_deg;   // Hand orientation.
     float gyro_dps[3];                    // Hand rotation rate, degrees/second.

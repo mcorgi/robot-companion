@@ -135,9 +135,8 @@
 
 // ---- Glove -----------------------------------------------------------------
 
-// Pressing this button (0 = button 1) arms the robot. Glove data older than
-// the timeout counts as no link.
-#define GLOVE_ARM_BUTTON 0
+// Glove buttons run console commands (robot/main.c: glove_buttons). Glove data
+// older than the timeout counts as no link.
 #define GLOVE_TIMEOUT_US 300000u
 
 // Glove twist steering: twisting the hand left or right (about the glove's
