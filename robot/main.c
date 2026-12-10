@@ -1,5 +1,5 @@
 // Core 0 runs the 5 ms balance loop. Core 1 runs everything slower: the serial
-// console (USB and the bridge), the range sensor, the OLED and Wi-Fi.
+// console (USB and the glove's Wi-Fi bridge), the range sensor, the OLED and Wi-Fi.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,7 +35,11 @@ typedef struct {  // Core 1 -> core 0.
     float bow_deg;           // How far a bow leans; "bow <degrees> [ms]" sets it
     uint32_t bow_ms;         // and how long the nod takes.
     bool glove_fresh;        // A glove packet arrived within GLOVE_TIMEOUT_US.
-    glove_state_t glove;     // Latest glove data, for future glove commands.
+    bool glove_rate_fresh;   // A glove packet arrived within GLOVE_RATE_TIMEOUT_US.
+    glove_state_t glove;     // Latest glove data: arming and twist steering.
+    bool glove_on;           // Glove twist steering and tilt driving; "glove" toggles.
+    float glove_gain;        // Twist steering, wheel counts per degree; "gturn" sets it.
+    float glove_drive_cps;   // Full-tilt speed; "gdrive" sets it, negative flips it.
     uint32_t arm_events;     // Glove arm presses (while linked) plus "arm".
     uint32_t disarm_events;  // "stop" or a lone space.
     uint32_t home_events;    // "home": mark this spot as home.
@@ -51,6 +55,9 @@ typedef struct {  // Core 0 -> core 1.
     homing_phase_t homing;
     float home_cm;           // Distance from home.
     idle_action_t idle;
+    wheel_counts_t wheels;
+    int look;                // Screen direction, -1 left or +1 right.
+    bool squeeze_eyes, grumpy;
 } telemetry_t;
 
 static const char *const state_names[] = {"WAIT_UPRIGHT", "BALANCING", "FALLEN",
@@ -141,6 +148,30 @@ static void handle_line(const char *line, inputs_t *in, uint32_t now, bool *fast
         in->use_range = !in->use_range;
         puts(in->use_range ? "range sensor on: obstacles stop and turn it"
                            : "range sensor off: no obstacle checks (reading still shown)");
+    } else if (strcmp(line, "glove") == 0) {
+        in->glove_on = !in->glove_on;
+        puts(in->glove_on ? "glove on: twist to turn, tip fingers down/up to drive forward/back"
+                          : "glove off: it ignores twists and tilts");
+    } else if (strncmp(line, "gturn ", 6) == 0) {
+        char *end;
+        const float gain = strtof(line + 6, &end);
+        if (end == line + 6 || *end || !(gain >= -30 && gain <= 30)) {
+            puts("gturn: give -30 to 30 wheel counts per degree of twist, e.g. gturn 8");
+            return;
+        }
+        in->glove_gain = gain;
+        printf("gturn %.1f%s\n", (double)gain, gain == 0 ? " (twist steering off)" : "");
+    } else if (strncmp(line, "gdrive ", 7) == 0) {
+        char *end;
+        const float cps = strtof(line + 7, &end);
+        if (end == line + 7 || *end || !(fabsf(cps) <= MAX_DRIVE_CPS)) {
+            printf("gdrive: give the full-tilt speed, -%d to %d counts/s, e.g. gdrive 300\n",
+                   (int)MAX_DRIVE_CPS, (int)MAX_DRIVE_CPS);
+            return;
+        }
+        in->glove_drive_cps = cps;
+        printf("gdrive %.0f (%.1f cm/s at full tilt)%s\n", (double)cps,
+               100.0f * fabsf(cps) / COUNTS_PER_METER, cps == 0 ? ", tilt driving off" : "");
     } else if (strcmp(line, "version") == 0) {
         puts("robot firmware built " __DATE__ " " __TIME__);
     } else if (strcmp(line, "help") == 0) {
@@ -149,6 +180,8 @@ static void handle_line(const char *line, inputs_t *in, uint32_t now, bool *fast
              "  left (a) right (d) steer; halt (x) stops; a drive ends 5 s after its last key\n"
              "also: circle (c) spin (p) wiggle (g) bow (b); bow <deg> [ms] sets its size\n"
              "come (r) turns to face home and drives there; home marks this spot (armed spot by default)\n"
+             "glove toggles glove control: twist turns, fingers down/up drive forward/back;\n"
+             "  gturn <n> sets how far a twist turns it, gdrive <counts/s> the full-tilt speed\n"
              "set a gain: <name> <value>, e.g. akp 0.06 (send gains for the names)\n"
              "tuning: save <result> | reject <result> | load | history [trial number]");
     } else if (strncmp(line, "bow ", 4) == 0) {
@@ -270,15 +303,130 @@ static void print_pulse(const inputs_t *in, const telemetry_t *t, uint32_t now)
     tuning_print();
 }
 
-// Eye height: slits when off or faulted, half open when armed, open and
-// blinking now and then while balancing.
-static void draw_eyes(const telemetry_t *t, uint32_t now)
+static bool sleepy_face(const telemetry_t *t, bool resting, uint32_t now)
 {
-    int height = 8;
-    if (t->state == WAIT_UPRIGHT && t->arm_requested) height = 20;
-    if (t->state == BALANCING) height = now / 100000 % 36 == 0 ? 4 : 40;
-    if (t->state > BALANCING) height = 2;
-    eyes_status(height, t->motion == TURN ? 8 : 0);
+    static bool timing, asleep;
+    static uint32_t quiet_since;
+    static wheel_counts_t start;
+    // Start each balancing session awake. The IMU latches pushes between OLED frames.
+    if (t->state != BALANCING || t->grumpy) asleep = false;
+    if (!resting || !t->imu_fresh || t->grumpy) {
+        timing = false;
+        return false;
+    }
+    if (!asleep) {
+        // Allow about 1.5 cm of wheel travel for small balance corrections.
+        if (!timing || llabs((long long)t->wheels.left - start.left) > 50 ||
+                       llabs((long long)t->wheels.right - start.right) > 50) {
+            start = t->wheels;
+            quiet_since = now;
+            timing = true;
+        }
+        asleep = now - quiet_since >= 30000000u;
+    }
+    return asleep;
+}
+
+// A shaken glove: one gyro axis swings past GLOVE_SHAKE_DPS one way, then
+// the other, at least twice within GLOVE_SHAKE_WINDOW_US. Steering twists are
+// far slower. The squeezed face then stays up for GLOVE_SHAKE_HOLD_US.
+static bool glove_shaken(const inputs_t *in, uint32_t now)
+{
+    static int last_sign[3];
+    static uint32_t last_flip[3], flips[3], shaken_us;
+    static bool shaken;
+    if (in->glove_fresh && in->glove.imu_ok) {
+        for (int i = 0; i < 3; ++i) {
+            const float rate = in->glove.gyro_dps[i];
+            if (fabsf(rate) < GLOVE_SHAKE_DPS) continue;
+            const int sign = rate > 0 ? 1 : -1;
+            if (last_sign[i] && sign != last_sign[i]) {
+                flips[i] = now - last_flip[i] < GLOVE_SHAKE_WINDOW_US ? flips[i] + 1 : 1;
+                last_flip[i] = now;
+                if (flips[i] >= 2) {
+                    shaken = true;
+                    shaken_us = now;
+                }
+            }
+            last_sign[i] = sign;
+        }
+    }
+    return shaken && now - shaken_us < GLOVE_SHAKE_HOLD_US;
+}
+
+// While resting, an uwu face now and then: UWU_MS long, after a random gap
+// of UWU_GAP_MIN_MS to UWU_GAP_MAX_MS.
+static bool uwu_time(bool resting, uint32_t now)
+{
+    static bool planned;
+    static uint32_t at, rng;
+    if (!resting) {
+        planned = false;
+        return false;
+    }
+    if (!planned) {
+        if (!rng) rng = now | 1;
+        rng ^= rng << 13, rng ^= rng >> 17, rng ^= rng << 5;  // xorshift32
+        at = now + UWU_GAP_MIN_MS * 1000u + rng % ((UWU_GAP_MAX_MS - UWU_GAP_MIN_MS) * 1000u);
+        planned = true;
+    }
+    const int32_t since = (int32_t)(now - at);
+    if (since >= (int32_t)(UWU_MS * 1000u)) planned = false;
+    return since >= 0 && since < (int32_t)(UWU_MS * 1000u);
+}
+
+static void draw_eyes(const telemetry_t *t, const inputs_t *in, uint32_t now, bool just_arrived)
+{
+    static int gaze;
+    static unsigned idle_frame, sleep_frame, face_frame;
+    ++face_frame;
+    const bool shaken = glove_shaken(in, now);
+    const int target = 12 * t->look;
+    if (gaze < target) gaze += 3;
+    if (gaze > target) gaze -= 3;
+    bool returning = t->state == BALANCING &&
+                     (t->homing == HOMING_TURN || t->homing == HOMING_DRIVE || just_arrived);
+    bool disarmed = t->state == WAIT_UPRIGHT && !t->arm_requested;
+    bool resting = t->state == BALANCING && !in->command && !t->look && t->motion == HOLD &&
+                   !returning && (tuning.still || (t->idling && t->idle == IDLE_PAUSE));
+    bool sleeping = sleepy_face(t, resting, now);
+    if (!disarmed && !sleeping) sleep_frame = 0;
+    if (t->state > BALANCING) {
+        gaze = 0;
+        eyes_status(2, 0);
+        return;
+    }
+    if (shaken) {
+        eyes_squeeze(face_frame / 3 % 2 ? 1 : -1);  // Sways with the shake.
+        return;
+    }
+    if (disarmed || sleeping) {
+        eyes_sleep(sleep_frame++, disarmed);
+        return;
+    }
+    if (t->squeeze_eyes) {
+        eyes_squeeze(t->look);
+        return;
+    }
+    if (t->grumpy) {
+        eyes_grumpy(gaze);
+        return;
+    }
+    if (returning) {
+        eyes_home(gaze);
+        return;
+    }
+    int height = t->state == BALANCING ? 40 : 20;
+    if (uwu_time(resting, now)) {
+        eyes_uwu(face_frame);
+        return;
+    }
+    if (resting) {
+        eyes_idle(height, idle_frame++);
+        return;
+    }
+    if (t->state == BALANCING && now / 100000 % 36 == 0) height = 4;
+    eyes_status(height, gaze);
 }
 
 static void core1_main(void)
@@ -287,7 +435,9 @@ static void core1_main(void)
     display_init();
     const bool radio = wireless_init();
 
-    inputs_t in = {.use_range = USE_RANGE_SENSOR, .bow_deg = BOW_DEG, .bow_ms = BOW_MS};
+    inputs_t in = {.use_range = USE_RANGE_SENSOR, .bow_deg = BOW_DEG, .bow_ms = BOW_MS,
+                   .glove_on = true, .glove_gain = GLOVE_STEER_GAIN,
+                   .glove_drive_cps = GLOVE_DRIVE_CPS};
     bool ranging = false, fast_log = false, ota_note = ota_installed;
     const uint32_t boot_us = time_us_32();
     absolute_time_t range_retry = get_absolute_time();
@@ -318,7 +468,9 @@ static void core1_main(void)
             if (in.gear) puts("drive ended (5 s since the last key): gear 0");
             in.command = in.gear = 0;
         }
-        in.glove_fresh = radio && wireless_glove_age(&in.glove) < GLOVE_TIMEOUT_US;
+        const uint32_t glove_age = radio ? wireless_glove_age(&in.glove) : UINT32_MAX;
+        in.glove_fresh = glove_age < GLOVE_TIMEOUT_US;
+        in.glove_rate_fresh = glove_age < GLOVE_RATE_TIMEOUT_US;
         track_arm_presses(&in);
 
         critical_section_enter_blocking(&lock);
@@ -343,8 +495,10 @@ static void core1_main(void)
         was_blocked = blocked;
         was_backing = backing;
         static homing_phase_t last_homing;
+        static absolute_time_t arrival_until;
         if (t.homing != last_homing && t.homing != HOMING_OFF) {
             printf("come: %s (%.0f cm away)\n", homing_name(t.homing), t.home_cm);
+            if (t.homing == HOMING_ARRIVED) arrival_until = make_timeout_time_ms(1200);
         }
         last_homing = t.homing;
 
@@ -353,8 +507,12 @@ static void core1_main(void)
                                            .pitch_deg = t.pitch};
             wireless_set_status(&status);
         }
-        if (now - last_frame >= 100000) {
-            draw_eyes(&t, now);
+        if (now - last_frame >= 50000) {
+            // A second "come" at home can go straight to ARRIVED again.
+            bool recent_come = in.command == 'r' && now - in.command_us < 1200000u;
+            bool just_arrived = t.homing == HOMING_ARRIVED && (!in.command || in.command == 'r') &&
+                                (recent_come || !time_reached(arrival_until));
+            draw_eyes(&t, &in, now, just_arrived);
             last_frame = now;
         }
         if (fast_log && now - last_print >= 20000) {
@@ -416,10 +574,13 @@ typedef struct {
     idle_t idle;          // Wander mode with nothing else to do.
     homing_t homing;      // Position from home, and "come".
     uint32_t homing_cmd_us, home_events_seen;
+    uint32_t glove_twist_us;  // Last glove twist or tilt past its deadband, 0 = none yet.
 } drive_t;
 
 typedef struct {
     float speed, turn, bow;  // For balance_step.
+    int look;
+    bool squeeze_eyes;
 } motion_request_t;
 
 // Turns the latest command, obstacle reaction and heading into a request.
@@ -445,13 +606,44 @@ static motion_request_t plan_motion(drive_t *d, const inputs_t *in, const attitu
     }
 
     int steer = 0;  // -1 left, +1 right.
+
+    // Glove twist: the hand's yaw rate (left positive), ignored below the
+    // deadband and when the packet is too old to trust its rate.
+    float twist = 0;
+    if (in->glove_on && in->glove_rate_fresh && in->glove.imu_ok &&
+        fabsf(in->glove.gyro_dps[2]) > GLOVE_TWIST_DEADBAND_DPS) {
+        twist = in->glove.gyro_dps[2];
+        d->glove_twist_us = now ? now : 1;
+    }
+    // Glove tilt: fingers down drives forward, up drives back, from 0 at the
+    // deadband to the gdrive speed at full tilt. A stale link stops it. The
+    // glove's IMU sits turned 90 degrees, so its roll is the hand's pitch:
+    // fingers down reads as negative roll.
+    float glove_speed = 0;
+    if (in->glove_on && in->glove_fresh && in->glove.imu_ok) {
+        const float pitch = -in->glove.roll_deg;  // Positive = fingers down.
+        const float over = (fabsf(pitch) - GLOVE_PITCH_DEADBAND_DEG) /
+                           (GLOVE_PITCH_FULL_DEG - GLOVE_PITCH_DEADBAND_DEG);
+        if (over > 0) {
+            glove_speed = copysignf(fminf(over, 1.0f) * in->glove_drive_cps, pitch);
+            d->glove_twist_us = now ? now : 1;
+        }
+    }
+    const bool glove_steering = d->glove_twist_us && now - d->glove_twist_us < GLOVE_IDLE_HOLD_US;
     if (d->behavior.motion == BACK_UP) r.speed = -0.5f * MAX_SPEED_CPS;
     else if (d->behavior.motion == TURN) r.turn = TURN_DUTY;
-    else if (cmd == 'g' && age < 900000) r.turn = (age / 150000) % 2 ? -TURN_DUTY : TURN_DUTY;
+    else if (cmd == 'g' && age < 900000) {
+        r.squeeze_eyes = true;
+        r.turn = (age / 150000) % 2 ? -TURN_DUTY : TURN_DUTY;
+    }
     else if (cmd == 'b' && age < in->bow_ms * 1000u && (!in->use_range || mm >= 320)) {
         // A nod: lean forward, then back by the same amount, so the back half
         // brakes the roll the front half starts and it ends nearly stopped.
         r.bow = in->bow_deg * sinf(2 * 3.141593f * age / (in->bow_ms * 1000.0f));
+    }
+    else if (glove_speed != 0 && !(is_move(cmd) && age < MOVE_MS * 1000u)) {
+        // Keyboard drives win while they last; otherwise the glove tilt drives.
+        r.speed = glove_speed;
     }
     else if (is_move(cmd) && age < MOVE_MS * 1000u) {
         // Forward stops for an obstacle inside OBSTACLE_STOP_MM plus the
@@ -471,6 +663,7 @@ static motion_request_t plan_motion(drive_t *d, const inputs_t *in, const attitu
         r.turn = tuning.circle_turn;
     } else if (spinning && d->behavior.motion == HOLD) {
         r.turn = SPIN_TURN_DUTY;
+        r.squeeze_eyes = true;
     }
 
     // Come back: track the position from home every step; "come" turns to face
@@ -496,12 +689,21 @@ static motion_request_t plan_motion(drive_t *d, const inputs_t *in, const attitu
 
     // Wander mode with no command, circle, return or obstacle reaction: idle.
     // Any of those ends it, and the next idle starts from wherever the robot is.
-    if (IDLE_WANDER && !tuning.still && !cmd && !circling && !spinning && !homing &&
+    if (IDLE_WANDER && !tuning.still && !cmd && !circling && !spinning && !homing && !glove_steering &&
         d->behavior.motion == HOLD && !isnan(position)) {
         idle_step(&d->idle, now, position, a->yaw, tuning.move_speed, &r.speed, &r.turn);
+        r.squeeze_eyes = d->idle.action == IDLE_WIGGLE && r.turn != 0;
     } else {
         d->idle.started = false;
     }
+
+    // Front-facing display: robot-left is screen-right. Read the deliberate
+    // turn before heading hold adds its small straight-line corrections.
+    r.look = -steer;
+    if (twist > 0) r.look = 1;  // Hand twisting left: look screen-right (robot-left).
+    if (twist < 0) r.look = -1;
+    if (r.turn > 0.01f) r.look = -1;
+    if (r.turn < -0.01f) r.look = 1;
 
     // Heading: left/right move the target spread at turn_rate and the wheels
     // follow it; otherwise it holds, so motor mismatch can't rotate the robot.
@@ -509,8 +711,15 @@ static motion_request_t plan_motion(drive_t *d, const inputs_t *in, const attitu
     if (r.turn != 0) {
         d->heading = spread;  // Fixed-duty turns: spin, wiggle, circle, obstacle.
     } else {
-        d->heading += steer * tuning.turn_rate * dt;
-        d->heading = spread + fminf(fmaxf(d->heading - spread, -100.0f), 100.0f);  // No wind-up.
+        // Keys can lead the wheels by 100 counts (no wind-up). A glove twist
+        // adds its whole angle, up to GLOVE_MAX_LEAD_COUNTS, so a quick twist
+        // still finishes its turn after the hand stops. Left twist lowers it.
+        const float key_limit = fmaxf(100.0f, fabsf(d->heading - spread));
+        float lead = d->heading + steer * tuning.turn_rate * dt - spread;
+        lead = fminf(fmaxf(lead, -key_limit), key_limit);
+        lead -= twist * in->glove_gain * dt;
+        lead = fminf(fmaxf(lead, -GLOVE_MAX_LEAD_COUNTS), GLOVE_MAX_LEAD_COUNTS);
+        d->heading = spread + lead;
         r.turn = fminf(fmaxf(tuning.heading_kp * (d->heading - spread), -0.15f), 0.15f);
         if (steer && tuning.heading_kp == 0) r.turn = steer * TURN_DUTY;
     }
@@ -533,6 +742,7 @@ int main(void)
     attitude_t attitude = {0};
     balance_t controller = {0};
     drive_t drive = {0};
+    uint32_t grumpy_left_us = 0;
     safety_t safety = {0};
     bool imu_ready = false;
     absolute_time_t imu_retry = get_absolute_time();
@@ -588,8 +798,9 @@ int main(void)
         safety_step(&safety, now, fresh, &attitude, wheels_still, late, arm_press, disarm);
         ota_set_armed(safety.state == BALANCING || safety.arm_requested);
 
+        motion_request_t r = {0};
         if (safety.state == BALANCING) {
-            const motion_request_t r = plan_motion(
+            r = plan_motion(
                 &drive, &in, &attitude, wheels, controller.started ? controller.position : NAN,
                 now, dt);
             // Encoders read the wheel relative to the body, so body tilt looks
@@ -611,6 +822,13 @@ int main(void)
             drive.heading = (float)(wheels.left - wheels.right);
         }
 
+        // Latch brief bumps at the IMU rate so they survive until an OLED frame.
+        // A wiggle or spin can jolt the IMU. Keep its squeezed face throughout.
+        if (!fresh || safety.state > BALANCING || r.squeeze_eyes) grumpy_left_us = 0;
+        else if (time_us_32() - attitude.accel_us < 20000 &&
+                 attitude.accel_magnitude_sq > 2.5f * 2.5f) grumpy_left_us = 800000;
+        else grumpy_left_us = grumpy_left_us > elapsed ? grumpy_left_us - elapsed : 0;
+
         critical_section_enter_blocking(&lock);
         telemetry = (telemetry_t){
             .state = safety.state, .motion = drive.behavior.motion,
@@ -620,6 +838,8 @@ int main(void)
             .velocity = controller.velocity, .duty = controller.duty,
             .idling = safety.state == BALANCING && drive.idle.started,
             .idle = drive.idle.action,
+            .wheels = wheels, .look = r.look, .squeeze_eyes = r.squeeze_eyes,
+            .grumpy = grumpy_left_us > 0,
             .homing = drive.homing.phase,
             .home_cm = 100.0f * homing_distance(&drive.homing) / COUNTS_PER_METER,
         };

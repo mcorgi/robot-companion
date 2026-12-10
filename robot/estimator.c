@@ -67,6 +67,8 @@ bool estimator_poll(attitude_t *a)
         a->rate_us = now;
     }
     if (data.updated & (1u << IMU_REPORT_LINEAR_ACCELERATION)) {
+        const imu_vec3_t v = data.linear_accel;
+        a->accel_magnitude_sq = v.x * v.x + v.y * v.y + v.z * v.z;
         // Body X is forward. Rotate by pitch so a leaning body still reports
         // horizontal acceleration (pitch positive = top tilted forward).
         const float p = a->pitch / RAD_TO_DEG;

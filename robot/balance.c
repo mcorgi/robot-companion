@@ -111,13 +111,20 @@ void balance_step(balance_t *b, float dt, float ground_counts, float accel, floa
     float error = pitch - b->target_pitch;
     b->duty = with_integral(tuning.angle_kp * error + tuning.angle_kd * rate, &b->angle_i,
                             tuning.angle_ki * error * dt, max_duty);
-    // A spinning motor pushes back in proportion to its speed. Above
-    // SPEED_FF_FROM_CPS, supply the duty that keeps the wheels at speed, so the
-    // angle loop's duty goes into tilting; without it a fast forward roll can't
-    // lean back. Below it the push-back is left alone: it damps the rocking at
-    // rest, and cancelling it there sets off a 3 Hz oscillation.
-    const float fast = fmaxf(fabsf(b->velocity) - SPEED_FF_FROM_CPS, 0.0f);
-    b->duty = limit(b->duty + tuning.speed_ff * copysignf(fast, b->velocity), max_duty);
+    // A spinning motor pushes back in proportion to its speed, so holding a
+    // speed takes duty. Supply it, so the angle loop's duty goes into tilting:
+    //  - For a drive, from the commanded (ramped) speed. Without it the robot
+    //    had to tilt about 3 deg past its target to get that duty and overshot
+    //    a 750 counts/s drive to 1040. Taken from the measured speed instead,
+    //    it cancelled the push-back's damping and the drive rocked.
+    //  - For a push that runs more than SPEED_FF_FROM_CPS faster than asked,
+    //    from the excess; without it a fast forward roll can't lean back.
+    //    Below the threshold the push-back is left alone: it damps the rocking
+    //    at rest, and cancelling it there sets off a 3 Hz oscillation.
+    const float runaway = b->velocity - b->speed_ref;
+    const float fast = fmaxf(fabsf(runaway) - SPEED_FF_FROM_CPS, 0.0f);
+    b->duty = limit(b->duty + tuning.speed_ff * (b->speed_ref + copysignf(fast, runaway)),
+                    max_duty);
     turn = limit(turn, max_duty - fabsf(b->duty));
     b->left = compensate(b->duty + turn, tuning.deadband, max_duty);
     b->right = compensate(b->duty - turn, tuning.deadband, max_duty);

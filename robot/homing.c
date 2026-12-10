@@ -35,7 +35,8 @@ static float heading_error(const homing_t *h, float yaw_deg)
 static void begin_turn(homing_t *h, float yaw_deg)
 {
     h->phase = HOMING_TURN;
-    h->turn_start_error = fabsf(heading_error(h, yaw_deg));
+    h->side = heading_error(h, yaw_deg) >= 0 ? 1.0f : -1.0f;
+    h->learn_duty = 0;
 }
 
 void homing_start(homing_t *h, uint32_t now, float yaw_deg)
@@ -64,19 +65,29 @@ void homing_step(homing_t *h, uint32_t now, float yaw_deg, float *speed, float *
         h->phase = HOMING_GAVE_UP;
         return;
     }
-    const float side = error > 0 ? 1.0f : -1.0f;
     if (h->phase == HOMING_TURN) {
+        // Keep the turn's direction while home is nearly behind: there the
+        // error flips between +180 and -180, and following it would wiggle.
+        if (fabsf(error) < 150.0f) h->side = error >= 0 ? 1.0f : -1.0f;
         // Which way a positive turn duty moves yaw depends on how the IMU is
-        // mounted. Learn it: if the error grows by 10 deg, it's turning away.
-        if (!h->sign_known && fabsf(fabsf(error) - h->turn_start_error) > 10.0f) {
-            if (fabsf(error) > h->turn_start_error) h->turn_sign = -h->turn_sign;
-            h->sign_known = true;
+        // mounted. Learn it once from the yaw itself: after 10 deg of turning,
+        // compare the way yaw moved with the way the duty pushed.
+        if (!h->sign_known && h->learn_duty != 0) {
+            const float moved = remainderf(yaw_deg - h->learn_yaw, 360.0f);
+            if (fabsf(moved) > 10.0f) {
+                h->turn_sign = (moved > 0) == (h->learn_duty > 0) ? 1.0f : -1.0f;
+                h->sign_known = true;
+            }
         }
         if (fabsf(error) < HOMING_FACE_DEG) {
             h->phase = HOMING_DRIVE;
         } else {
             // Full speed while far off, gentler for the last 30 deg.
-            *turn = side * h->turn_sign * (fabsf(error) > 30 ? SPIN_TURN_DUTY : TURN_DUTY);
+            *turn = h->side * h->turn_sign * (fabsf(error) > 30 ? SPIN_TURN_DUTY : TURN_DUTY);
+            if (!h->sign_known && h->learn_duty == 0) {
+                h->learn_yaw = yaw_deg;
+                h->learn_duty = *turn > 0 ? 1.0f : -1.0f;
+            }
         }
         return;
     }

@@ -9,6 +9,7 @@ typedef struct {
     uint32_t received_us;     // When the last orientation arrived.
     uint32_t rate_us;         // When the last gyro reading arrived.
     float accel_forward;      // m/s^2 along the robot's forward axis, gravity removed.
+    float accel_magnitude_sq; // All three axes, for the face's push/lift reaction.
     uint32_t accel_us;        // When the last acceleration arrived.
     bool valid;
 } attitude_t;

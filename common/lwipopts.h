@@ -22,7 +22,7 @@
 #define LWIP_TCP 0
 #define LWIP_IPV4 1
 #define LWIP_IPV6 0
-#define LWIP_DHCP 0         // The glove and bridge use fixed addresses.
+#define LWIP_DHCP 0         // The glove uses a fixed address.
 #define LWIP_DNS 0
 #define LWIP_NETIF_STATUS_CALLBACK 1
 #define LWIP_NETIF_LINK_CALLBACK 1

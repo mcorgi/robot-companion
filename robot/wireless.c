@@ -114,6 +114,7 @@ bool wireless_init(void)
 {
     critical_section_init(&console_lock);
     if (cyw43_arch_init()) return false;
+    cyw43_wifi_ap_set_channel(&cyw43_state, LINK_WIFI_CHANNEL);
     cyw43_arch_enable_ap_mode(LINK_SSID, LINK_PASSWORD, CYW43_AUTH_WPA2_AES_PSK);
     cyw43_arch_lwip_begin();
     pcb = udp_new();

@@ -1,9 +1,11 @@
 #ifndef COMMON_PROTOCOL_H
 #define COMMON_PROTOCOL_H
 
-// Wi-Fi link between the robot, the glove and the bridge (all Pico W). The
-// robot hosts the access point; the others join it with fixed addresses set in
-// CMakeLists.txt (glove 192.168.4.2, bridge 192.168.4.3). See docs/protocol.md.
+// Wi-Fi link between the robot and the glove (both Pico W). The robot hosts
+// the access point; the glove joins it at the fixed address 192.168.4.2, set
+// in CMakeLists.txt. While its USB port is open on the laptop, the glove is
+// also the console "bridge": it relays the robot's console and OTA updates.
+// See docs/protocol.md.
 // Structs are sent as raw bytes: every board has the same chip and compiler.
 
 #include <stdbool.h>
@@ -15,14 +17,18 @@
 #define LINK_PASSWORD "balance-bot-42"
 #define LINK_ROBOT_IP "192.168.4.1"   // Pico W access point default.
 #define LINK_UDP_PORT 4210
+// The robot's 2.4 GHz channel. The Pico default, 3, overlaps the busy channels
+// 1 and 6. Use 1, 6 or 11, whichever is quietest where the robot runs. Only
+// the robot needs reflashing: the glove finds the network by name.
+#define LINK_WIFI_CHANNEL 11
 
 // Glove: a glove_state_t every 20 ms, answered with a robot_status_t. Change a
 // tag whenever its struct changes, so old firmware ignores the new packets.
 #define LINK_GLOVE_STATE 0xA1
 #define LINK_ROBOT_STATUS 0xB1
 
-// Bridge console: the tag, then up to LINK_CONSOLE_MAX bytes of text. The
-// bridge sends whole lines, plus an empty packet every 500 ms so the robot
+// Bridge console (the glove, relaying the laptop): the tag, then up to
+// LINK_CONSOLE_MAX bytes of text. The bridge sends whole lines, plus an empty packet every 500 ms so the robot
 // knows where to send its output.
 #define LINK_CONSOLE_IN 0xC1    // Bridge to robot: typed commands.
 #define LINK_CONSOLE_OUT 0xC2   // Robot to bridge: everything the robot prints.

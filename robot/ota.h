@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Over-the-air update through the bridge (see docs/protocol.md). The image is
+// Over-the-air update through the glove's bridge (see docs/protocol.md). The image is
 // staged above 1 MiB, below the tuning journal. After CRC verification, core 0 copies it
 // over the program from RAM and reboots. BOOTSEL over USB always still works.
 

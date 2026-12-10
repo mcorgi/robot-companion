@@ -3,6 +3,8 @@
 #include "lwip/udp.h"
 #include "pico/cyw43_arch.h"
 
+#include <string.h>
+
 #define RETRY_US 5000000u
 #define JOIN_TIMEOUT_US 20000000u
 #define LEAVE_SETTLE_US 250000u
@@ -18,15 +20,37 @@ static bool join_next = true;
 static const char *init_error = "radio-init-failed";
 static int join_error;
 
+// Robot console text, copied here by the Wi-Fi interrupt and printed by the
+// main loop (the glove doubles as the bridge while plugged into the laptop).
+static char console_rx[4096];
+static volatile unsigned console_head, console_tail;
+static volatile uint64_t console_us;
+static volatile bool ota_replied;
+static volatile uint8_t ota_status;
+static volatile uint32_t ota_value;
+
 static void on_receive(void *arg, struct udp_pcb *unused, struct pbuf *p, const ip_addr_t *addr,
                        u16_t port)
 {
     (void)arg, (void)unused, (void)addr, (void)port;
-    uint8_t data[sizeof reply];
-    if (p->tot_len == sizeof data && pbuf_copy_partial(p, data, sizeof data, 0) == sizeof data &&
-        link_decode(data, sizeof data, LINK_ROBOT_STATUS, &reply, sizeof reply)) {
+    static uint8_t data[1 + LINK_CONSOLE_MAX];
+    const u16_t length = pbuf_copy_partial(p, data, sizeof data, 0);
+    if (length == sizeof reply &&
+        link_decode(data, sizeof reply, LINK_ROBOT_STATUS, &reply, sizeof reply)) {
         reply_us = time_us_64();
         have_reply = true;
+    } else if (length == 6 && data[0] == LINK_OTA_REPLY) {
+        memcpy((void *)&ota_value, data + 2, 4);
+        ota_status = data[1];
+        ota_replied = true;
+    } else if (length >= 1 && data[0] == LINK_CONSOLE_OUT) {
+        console_us = time_us_64();
+        for (u16_t i = 1; i < length; ++i) {
+            const unsigned next = (console_head + 1) % sizeof console_rx;
+            if (next == console_tail) break;  // Full: drop the rest.
+            console_rx[console_head] = (char)data[i];
+            console_head = next;
+        }
     }
     pbuf_free(p);
 }
@@ -104,17 +128,60 @@ void wireless_poll(void)
     }
 }
 
-void wireless_send(const glove_state_t *state)
+static void send_packet(const void *data, unsigned length)
 {
     if (!wireless_joined()) return;
     cyw43_arch_lwip_begin();
-    struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, sizeof *state, PBUF_RAM);
+    struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, (u16_t)length, PBUF_RAM);
     if (p) {
-        pbuf_take(p, state, sizeof *state);
+        pbuf_take(p, data, (u16_t)length);
         udp_sendto(pcb, p, &robot_ip, LINK_UDP_PORT);
         pbuf_free(p);
     }
     cyw43_arch_lwip_end();
+}
+
+bool wireless_ota_exchange(const void *packet, unsigned length, uint8_t *status, uint32_t *value)
+{
+    ota_replied = false;
+    send_packet(packet, length);
+    const uint32_t start = time_us_32();
+    while (!ota_replied && time_us_32() - start < 2000000) sleep_ms(1);
+    if (!ota_replied) return false;
+    *status = ota_status;
+    *value = ota_value;
+    return true;
+}
+
+void wireless_send(const glove_state_t *state)
+{
+    send_packet(state, sizeof *state);
+}
+
+void wireless_console_send(const char *text, unsigned length)
+{
+    static uint8_t packet[1 + LINK_CONSOLE_MAX] = {LINK_CONSOLE_IN};
+    if (length > LINK_CONSOLE_MAX) length = LINK_CONSOLE_MAX;
+    memcpy(packet + 1, text, length);
+    send_packet(packet, length + 1);
+}
+
+int wireless_console_getc(void)
+{
+    if (console_tail == console_head) return -1;
+    const char c = console_rx[console_tail];
+    console_tail = (console_tail + 1) % sizeof console_rx;
+    return (unsigned char)c;
+}
+
+uint32_t wireless_console_age(void)
+{
+    cyw43_arch_lwip_begin();
+    const uint64_t at = console_us;
+    cyw43_arch_lwip_end();
+    if (!at) return UINT32_MAX;
+    const uint64_t age = time_us_64() - at;
+    return age < UINT32_MAX ? (uint32_t)age : UINT32_MAX;
 }
 
 uint32_t wireless_reply_age(robot_status_t *status)

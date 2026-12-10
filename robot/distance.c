@@ -8,9 +8,6 @@
 #include "pico/stdlib.h"
 
 #include "config.h"
-#if DISTANCE_TRACE_I2C
-#include <stdio.h>
-#endif
 
 enum {
     REG_SYSRANGE_START = 0x00,
@@ -61,17 +58,8 @@ static bool io_error;
 static bool transfer_ok(uint8_t reg, const char *operation, int actual, size_t expected)
 {
     if (actual == (int)expected) return true;
-#if DISTANCE_TRACE_I2C
-    if (!io_error) {
-        const char *reason = actual == PICO_ERROR_TIMEOUT ? "timeout" :
-                             actual == PICO_ERROR_GENERIC ? "bus abort/NACK" : "short transfer";
-        printf("I2C failure: %s reg=0x%02X result=%d (%s), expected=%u bytes\n",
-               operation, reg, actual, reason, (unsigned)expected);
-    }
-#else
     (void)reg;
     (void)operation;
-#endif
     io_error = true;
     return false;
 }
@@ -301,11 +289,6 @@ bool distance_set_timing_budget_us(uint32_t budget_us)
     return true;
 }
 
-uint32_t distance_get_timing_budget_us(void)
-{
-    return timing_budget_us;
-}
-
 // ---- Initialization -----------------------------------------------------------
 
 static bool get_spad_info(uint8_t *count, bool *type_is_aperture)
@@ -484,31 +467,6 @@ distance_status_t distance_init(void)
     return io_error ? DISTANCE_ERR_I2C : DISTANCE_OK;
 }
 
-const char *distance_status_name(distance_status_t status)
-{
-    switch (status) {
-    case DISTANCE_OK:
-        return "ok";
-    case DISTANCE_ERR_NO_ACK:
-        return "no response at I2C address";
-    case DISTANCE_ERR_WRONG_ID:
-        return "unexpected model ID (not a VL53L0X)";
-    case DISTANCE_ERR_SPAD_INFO:
-        return "timed out reading SPAD info";
-    case DISTANCE_ERR_VHV_TIMEOUT:
-        return "VHV calibration timed out waiting for ready";
-    case DISTANCE_ERR_PHASE_TIMEOUT:
-        return "phase calibration timed out waiting for ready";
-    case DISTANCE_ERR_VHV_I2C:
-        return "I2C transfer failed during VHV calibration";
-    case DISTANCE_ERR_PHASE_I2C:
-        return "I2C transfer failed during phase calibration";
-    case DISTANCE_ERR_I2C:
-        return "I2C error during setup";
-    }
-    return "unknown";
-}
-
 // ---- Ranging --------------------------------------------------------------------
 
 static void restore_stop_variable(void)
@@ -531,22 +489,6 @@ static void read_result(distance_reading_t *reading)
     write_reg(REG_SYSTEM_INTERRUPT_CLEAR, 0x01);
 }
 
-bool distance_read_single(distance_reading_t *reading)
-{
-    io_error = false;
-    restore_stop_variable();
-    write_reg(REG_SYSRANGE_START, 0x01);
-    // The start bit clears once the measurement begins.
-    if (!wait_for(REG_SYSRANGE_START, 0x01, false)) {
-        return false;
-    }
-    if (!wait_for(REG_RESULT_INTERRUPT_STATUS, 0x07, true)) {
-        return false;
-    }
-    read_result(reading);
-    return !io_error;
-}
-
 bool distance_start_continuous(uint32_t period_ms)
 {
     io_error = false;
@@ -562,16 +504,6 @@ bool distance_start_continuous(uint32_t period_ms)
         write_reg(REG_SYSRANGE_START, 0x02);  // Back-to-back mode.
     }
     return !io_error;
-}
-
-void distance_stop_continuous(void)
-{
-    write_reg(REG_SYSRANGE_START, 0x01);
-    write_reg(0xFF, 0x01);
-    write_reg(0x00, 0x00);
-    write_reg(0x91, 0x00);
-    write_reg(0x00, 0x01);
-    write_reg(0xFF, 0x00);
 }
 
 bool distance_poll(distance_reading_t *reading)

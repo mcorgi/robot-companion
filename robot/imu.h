@@ -59,10 +59,6 @@ typedef struct {
 
 // Sets up the SPI and INT/RST/WAKE pins, resets the sensor and reads its product ID.
 imu_status_t imu_init(void);
-const char *imu_status_name(imu_status_t status);
-
-// Product ID records read during imu_init (usually 4: one per firmware part).
-size_t imu_product_ids(const imu_product_id_t **ids);
 
 // Asks the sensor to send a report every interval_us microseconds (0 turns it off).
 bool imu_enable_report(imu_report_t report, uint32_t interval_us);

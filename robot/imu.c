@@ -390,29 +390,6 @@ imu_status_t imu_init(void)
     return IMU_OK;
 }
 
-const char *imu_status_name(imu_status_t status)
-{
-    switch (status) {
-    case IMU_OK:
-        return "ok";
-    case IMU_ERR_NO_RESPONSE:
-        return "sensor never pulled INT low";
-    case IMU_ERR_NO_RESET:
-        return "sensor never finished resetting";
-    case IMU_ERR_NO_PRODUCT_ID:
-        return "no reply to product ID request";
-    case IMU_ERR_BUS:
-        return "SPI error during setup";
-    }
-    return "unknown";
-}
-
-size_t imu_product_ids(const imu_product_id_t **ids)
-{
-    *ids = product_ids;
-    return product_id_count;
-}
-
 bool imu_enable_report(imu_report_t report, uint32_t interval_us)
 {
     uint8_t command[17] = {0};

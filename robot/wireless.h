@@ -6,9 +6,10 @@
 
 #include "protocol.h"
 
-// The robot's Wi-Fi access point: answers the glove, carries the bridge's
-// console (stdin/stdout) and receives OTA updates. Call everything from core 1,
-// so the Wi-Fi interrupts stay off the balance core.
+// The robot's Wi-Fi access point: answers the glove, carries the console
+// (stdin/stdout) that the glove bridges from the laptop, and receives OTA
+// updates. Call everything from core 1, so the Wi-Fi interrupts stay off the
+// balance core.
 
 bool wireless_init(void);
 // Microseconds since the last glove packet (UINT32_MAX if never).

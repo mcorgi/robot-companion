@@ -97,11 +97,3 @@ void display_show(void)
         write_spi(true, framebuffer[page], sizeof framebuffer[page]);
     }
 }
-
-#ifdef OLED_DIAGNOSTIC
-void display_diagnostic_all_on(bool on)
-{
-    const uint8_t command = on ? 0xA5 : 0xA4;
-    write_spi(false, &command, sizeof command);
-}
-#endif

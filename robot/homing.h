@@ -16,7 +16,9 @@ typedef struct {
     uint32_t start_us;
     float turn_sign;            // Yaw change per positive turn duty: +1 or -1 (0 = not yet known).
     bool sign_known;
-    float turn_start_error;     // |heading error| when this turn began, to learn turn_sign.
+    float learn_yaw;            // Yaw when the learning turn began.
+    float learn_duty;           // Sign of the duty that turn applied (0 = not started).
+    float side;                 // Which way this turn goes (+1: raise yaw), kept near 180 deg.
 } homing_t;
 
 // Every balance step: advance the position estimate.

@@ -19,4 +19,13 @@ void wireless_send(const glove_state_t *state);
 uint32_t wireless_reply_age(robot_status_t *status);
 void wireless_set_led(bool on);
 
+// Robot console relay (the glove as bridge): send one typed line, read the
+// robot's printed text a character at a time (-1 when none), and how long
+// since the robot last sent console text (UINT32_MAX if never).
+void wireless_console_send(const char *text, unsigned length);
+int wireless_console_getc(void);
+uint32_t wireless_console_age(void);
+// Sends one OTA packet and waits up to 2 s for the robot's reply.
+bool wireless_ota_exchange(const void *packet, unsigned length, uint8_t *status, uint32_t *value);
+
 #endif

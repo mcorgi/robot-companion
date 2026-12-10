@@ -11,7 +11,6 @@ enum {
     EYE_HEIGHT = 40,
     EYE_SPACING = 10,
     CORNER_RADIUS = 10,
-    FRAME_MS = 25,
 };
 
 typedef struct {
@@ -24,7 +23,6 @@ typedef struct {
 static eye_t left_eye;
 static eye_t right_eye;
 static int corner_radius;
-static uint32_t random_state = 1;
 
 static int min_int(int a, int b)
 {
@@ -54,20 +52,17 @@ static void draw_eye(const eye_t *eye)
     }
 }
 
-static void show_frame(void)
+static void show_face(void)
 {
-    // Approximate the Nano's 400 kHz I2C full-frame cadence over faster SPI.
-    const absolute_time_t next = make_timeout_time_ms(FRAME_MS);
+    // Two tiny diagonal strokes on each cheek, fixed below the moving eyes.
+    for (int side = -1; side <= 1; side += 2) {
+        for (int i = 0; i < 3; ++i) {
+            int x = DISPLAY_WIDTH / 2 + side * (37 + i);
+            display_set_pixel(x, 56 - i, true);
+            display_set_pixel(x + side * 4, 56 - i, true);
+        }
+    }
     display_show();
-    sleep_until(next);
-}
-
-static void draw_frame(void)
-{
-    display_clear();
-    draw_eye(&left_eye);
-    draw_eye(&right_eye);
-    show_frame();
 }
 
 static void reset_eyes(void)
@@ -87,159 +82,178 @@ static void set_height(int height, int min_height)
                             (EYE_HEIGHT - min_height);
 }
 
+static void show_pair(void)
+{
+    display_clear();
+    draw_eye(&left_eye);
+    draw_eye(&right_eye);
+    show_face();
+}
+
 void eyes_status(int height, int gaze)
 {
     reset_eyes();
     set_height(height, 2);
     left_eye.x += gaze;
     right_eye.x += gaze;
+    show_pair();
+}
+
+void eyes_idle(int height, unsigned frame)
+{
+    // Look around together, reversing the glances every five seconds at 20 Hz.
+    static const struct { unsigned frame; int x, y; } poses[] = {
+        {0, 0, 0}, {12, 0, 0}, {16, 10, -3}, {34, 10, -3},
+        {40, -8, 1}, {58, -8, 1}, {63, 0, 0}, {100, 0, 0},
+    };
+    unsigned beat = frame % 100;
+    int side = (frame / 100) % 2 ? -1 : 1;
+    unsigned i = 1;
+    while (beat > poses[i].frame) ++i;
+    int elapsed = (int)(beat - poses[i - 1].frame);
+    int span = (int)(poses[i].frame - poses[i - 1].frame);
+    int x = poses[i - 1].x + (poses[i].x - poses[i - 1].x) * elapsed / span;
+    int y = poses[i - 1].y + (poses[i].y - poses[i - 1].y) * elapsed / span;
+
+    reset_eyes();
+    // Blink together during the center pause: half, closed, closed, half.
+    if (beat >= 70 && beat <= 73) {
+        height = (beat == 70 || beat == 73) ? (height + 2) / 2 : 2;
+    }
+    set_height(height, 2);
+    left_eye.x += side * x;
+    right_eye.x += side * x;
+    left_eye.y += y;
+    right_eye.y += y;
+    show_pair();
+}
+
+static void stroke_dot(int x, int y)
+{
+    for (int dx = -2; dx <= 2; ++dx) {
+        int half = (dx == -2 || dx == 2) ? 1 : 2;
+        for (int dy = -half; dy <= half; ++dy) {
+            display_set_pixel(x + dx, y + dy, true);
+        }
+    }
+}
+
+void eyes_sleep(unsigned frame, bool disarmed)
+{
+    // While balancing, droop over one second. Disarmed eyes start fully closed.
+    if (!disarmed) {
+        if (frame < 20) {
+            eyes_status(EYE_HEIGHT - (EYE_HEIGHT - 3) * (int)frame / 19, 0);
+            return;
+        }
+        frame -= 20;
+    }
+    reset_eyes();
     display_clear();
-    draw_eye(&left_eye);
-    draw_eye(&right_eye);
-    display_show();
-}
-
-static void sleeping_eyes(void)
-{
-    reset_eyes();
-    left_eye.height = 2;
-    right_eye.height = 2;
-    corner_radius = 0;
-    draw_frame();
-}
-
-static void wake_up(void)
-{
-    reset_eyes();
-    for (int height = 2; height <= EYE_HEIGHT; height += 2) {
-        set_height(height, 2);
-        draw_frame();
-    }
-}
-
-static void blink(void)
-{
-    static const int steps[] = {1, 2, 3, 2, 1, 0};
-    reset_eyes();
-    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
-        const int step = steps[i];
-        set_height(EYE_HEIGHT - 12 * step, 4);
-        left_eye.width = EYE_WIDTH + 3 * step;
-        right_eye.width = left_eye.width;
-        draw_frame();
-        sleep_ms(1);
-    }
-    reset_eyes();
-    draw_frame();
-}
-
-static void move_big_eye(int direction)
-{
-    reset_eyes();
-    eye_t *growing_eye = direction > 0 ? &right_eye : &left_eye;
-    for (int step = 0; step < 12; ++step) {
-        const int travel = step < 6 ? 1 : -1;
-        const int height_change = step % 6 < 3 ? -5 : 5;
-        left_eye.x += 2 * direction * travel;
-        right_eye.x += 2 * direction * travel;
-        left_eye.height += height_change;
-        right_eye.height += height_change;
-        growing_eye->height += travel;
-        growing_eye->width += travel;
-        draw_frame();
-        sleep_ms(1);
-        if (step == 5) {
-            sleep_ms(1000);
+    int beat = (int)(frame % 80);
+    int rise = min_int(beat, 80 - beat) / 16;
+    for (int dx = -14; dx <= 14; ++dx) {
+        int y = 36 - rise - dx * dx / 48;
+        for (int dy = 0; dy < 3; ++dy) {
+            display_set_pixel(left_eye.x + dx, y + dy, true);
+            display_set_pixel(right_eye.x + dx, y + dy, true);
         }
     }
-    reset_eyes();
-    draw_frame();
-}
-
-// Erase one lower eyelid. Its triangle has a vertical outer edge and a
-// vertex five rows down on the inner side of the eye.
-static void erase_eyelid(int outer, int inner, int top, int height)
-{
-    const int run = inner - outer;
-    for (int row = 0; row <= height && top + row < DISPLAY_HEIGHT; ++row) {
-        const int edge = row < 5 ? outer + run * row / 5
-                                 : inner - run * (row - 5) / (height - 5);
-        const int left = min_int(outer, edge);
-        const int right = outer + edge - left;
-        for (int x = left; x <= right; ++x) {
-            display_set_pixel(x, top + row, false);
+    // A little Z drifts up and away, then disappears for the end of the breath.
+    if (beat < 64) {
+        int x = 107 + beat / 16;
+        int y = 20 - beat / 8;
+        for (int i = 0; i < 6; ++i) {
+            display_set_pixel(x + i, y, true);
+            display_set_pixel(x + 5 - i, y + i, true);
+            display_set_pixel(x + i, y + 5, true);
         }
     }
+    show_face();
 }
 
-static void happy_eyes(void)
+void eyes_home(int gaze)
 {
     reset_eyes();
-    draw_frame();
-    for (int offset = EYE_HEIGHT / 2; offset > 0; offset -= 2) {
-        const int half_width = EYE_WIDTH / 2;
-        erase_eyelid(left_eye.x - half_width - 1, left_eye.x + half_width + 1,
-                     left_eye.y + offset, left_eye.height);
-        erase_eyelid(right_eye.x + half_width + 1, right_eye.x - half_width - 2,
-                     right_eye.y + offset, right_eye.height);
-        show_frame();
-        sleep_ms(1);
+    display_clear();
+    for (int dx = -14; dx <= 14; ++dx) {
+        int distance = dx < 0 ? -dx : dx;
+        int y = 23 + distance * 3 / 4;
+        stroke_dot(left_eye.x + gaze + dx, y);
+        stroke_dot(right_eye.x + gaze + dx, y);
     }
-    sleep_ms(1000);
+    show_face();
+}
+
+// Each half is a thick diagonal with a rounded tip. Tilt the pair with
+// the current wiggle beat so the squeeze reads even on the small OLED.
+void eyes_squeeze(int sway)
+{
     reset_eyes();
-    draw_frame();
-}
-
-static int random_direction(void)
-{
-    // The Nano's unseeded Park–Miller sequence starts at 1.
-    random_state = (uint32_t)((UINT64_C(16807) * random_state) % UINT32_C(2147483647));
-    return (int)(random_state % 3) - 1;
-}
-
-static void saccade(int direction_x, int direction_y)
-{
-    for (int step = 0; step < 2; ++step) {
-        const int height_change = step == 0 ? -8 : 8;
-        left_eye.x += 8 * direction_x;
-        right_eye.x += 8 * direction_x;
-        left_eye.y += 6 * direction_y;
-        right_eye.y += 6 * direction_y;
-        left_eye.height += height_change;
-        right_eye.height += height_change;
-        draw_frame();
-        sleep_ms(1);
+    display_clear();
+    for (int side = -1; side <= 1; side += 2) {
+        const int x = (side < 0 ? left_eye.x : right_eye.x) + 2 * sway;
+        const int y = DISPLAY_HEIGHT / 2 + 2 * side * sway;
+        for (int i = 0; i <= 22; ++i) {
+            const int px = x + side * (i - 11);
+            stroke_dot(px, y + i / 2);
+            stroke_dot(px, y - i / 2);
+        }
     }
+    show_face();
 }
 
-void eyes_demo_start(void)
+void eyes_grumpy(int gaze)
 {
-    sleeping_eyes();
-    show_frame();
-    sleep_ms(3000);
-}
-
-void eyes_demo_cycle(void)
-{
-    wake_up();
     reset_eyes();
-    draw_frame();
-    move_big_eye(1);
-    move_big_eye(-1);
-    blink();
-    sleep_ms(1000);
-    blink();
-    happy_eyes();
-    sleeping_eyes();
-
-    reset_eyes();
-    draw_frame();
-    for (int i = 0; i < 20; ++i) {
-        const int x = random_direction();
-        const int y = random_direction();
-        saccade(x, y);
-        sleep_ms(1);
-        saccade(-x, -y);
-        sleep_ms(1);
+    set_height(32, 2);
+    display_clear();
+    for (int side = -1; side <= 1; side += 2) {
+        eye_t eye = side < 0 ? left_eye : right_eye;
+        eye.x += gaze;
+        draw_eye(&eye);
+        // Eyelids slope down toward the nose; keep the rounded lower cheeks.
+        for (int i = 0; i < eye.width; ++i) {
+            const int x = eye.x - eye.width / 2 + i;
+            const int inward = side < 0 ? i : eye.width - 1 - i;
+            for (int y = 0; y < 3 + inward / 3; ++y) {
+                display_set_pixel(x, eye.y - eye.height / 2 + y, false);
+            }
+        }
     }
+    show_face();
+}
+
+// "u w u": each eye is a thick U, with a small w mouth between them. The
+// face bobs one pixel every half second.
+void eyes_uwu(unsigned frame)
+{
+    reset_eyes();
+    display_clear();
+    const int bob = (frame / 10) % 2;
+    for (int side = -1; side <= 1; side += 2) {
+        const int cx = side < 0 ? left_eye.x : right_eye.x;
+        const int top = 16 + bob, bottom = 30 + bob, radius = 11;
+        for (int y = top; y <= bottom; ++y) {
+            stroke_dot(cx - radius, y);
+            stroke_dot(cx + radius, y);
+        }
+        for (int dx = -radius; dx <= radius; ++dx) {
+            // Lower half circle: y = bottom + sqrt(r^2 - dx^2), integer search.
+            int dy = 0;
+            while ((dy + 1) * (dy + 1) + dx * dx <= radius * radius) ++dy;
+            stroke_dot(cx + dx, bottom + dy);
+        }
+    }
+    // The w: two small v's side by side, 2 pixels thick.
+    const int mx = DISPLAY_WIDTH / 2, my = 44 + bob;
+    for (int i = 0; i <= 5; ++i) {
+        for (int t = 0; t < 2; ++t) {
+            display_set_pixel(mx - 10 + i, my + i + t, true);
+            display_set_pixel(mx - i, my + i + t, true);
+            display_set_pixel(mx + i, my + i + t, true);
+            display_set_pixel(mx + 10 - i, my + i + t, true);
+        }
+    }
+    show_face();
 }

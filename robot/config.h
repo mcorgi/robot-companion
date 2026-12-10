@@ -9,9 +9,7 @@
 
 // SSD1309 OLED on SPI1.
 #define OLED_SPI spi1
-#ifndef OLED_SPI_HZ
 #define OLED_SPI_HZ 4000000u
-#endif
 #define OLED_PIN_SCK 10
 #define OLED_PIN_MOSI 11
 #define OLED_PIN_RESET 12
@@ -31,9 +29,7 @@
 // obstacle checks would block every drive. "range" turns them on live.
 #define USE_RANGE_SENSOR 0
 #define DISTANCE_I2C i2c0
-#ifndef DISTANCE_I2C_HZ
 #define DISTANCE_I2C_HZ 400000u
-#endif
 #define DISTANCE_PIN_SDA 0
 #define DISTANCE_PIN_SCL 1
 #define DISTANCE_I2C_ADDRESS 0x29
@@ -67,9 +63,7 @@
 #define RIGHT_MOTOR_SIGN 1
 #define IMU_PITCH_SIGN 1  // Pitch rises when the top tilts toward the range sensor.
 
-#ifndef MAX_DUTY  // Hard cap in motor.c; the motor_sweep bench test sets 1.0.
-#define MAX_DUTY 0.85f
-#endif
+#define MAX_DUTY 0.85f  // Hard cap in motor.c.
 #define MOTOR_DEADBAND 0.15f  // Friction offset: the motors stall below ~0.16 duty.
 #define CONTROL_PERIOD_US 5000u
 
@@ -98,9 +92,11 @@
 
 // Duty per count/s of wheel speed, added so the motors' back-EMF doesn't eat
 // the angle loop's duty at speed. Dec 8 logs: about 0.0002 (0.36 duty held
-// 2000 counts/s). 0 = off. It applies only to speed beyond SPEED_FF_FROM_CPS:
-// at 0.0002 over all speeds the robot oscillated at rest.
-#define SPEED_FF 0.0f
+// 2000 counts/s). 0 = off. It applies to the commanded speed (a pure
+// feedforward, so it can't oscillate) and to any runaway more than
+// SPEED_FF_FROM_CPS faster than commanded. Applied to the measured speed
+// instead, it oscillated at rest and made a 750 counts/s drive rock.
+#define SPEED_FF 0.0002f
 #define SPEED_FF_FROM_CPS 400.0f
 
 // ---- Motion ----------------------------------------------------------------
@@ -109,7 +105,7 @@
 #define MOVE_SPEED_CPS 150.0f     // Speed per gear, about 4.5 cm/s.
 #define MAX_GEAR 4                // Each forward raises the gear, each back lowers it.
 #define MAX_REVERSE_GEAR 2        // Reverse is blind (the range sensor faces forward).
-#define MAX_DRIVE_CPS 600.0f      // About 18 cm/s, whatever the gear and mspd.
+#define MAX_DRIVE_CPS 1500.0f     // About 45 cm/s: the most any drive asks for (gears, gdrive).
 #define OBSTACLE_STOP_MM 250      // Forward stops this far out, plus its braking distance.
 #define MOVE_ACCEL_CPS2 300.0f
 #define TURN_RATE_CPS 200.0f      // left/right: change in left - right counts per second.
@@ -143,5 +139,28 @@
 // the timeout counts as no link.
 #define GLOVE_ARM_BUTTON 0
 #define GLOVE_TIMEOUT_US 300000u
+
+// Glove twist steering: twisting the hand left or right (about the glove's
+// yaw axis) turns the robot the same way while the hand moves, then it holds
+// the new heading. "glove" toggles it; "gturn <n>" sets the gain at runtime
+// (negative flips the direction). Left twist reads as positive yaw rate.
+#define GLOVE_STEER_GAIN 8.0f            // Left - right wheel counts per degree of twist.
+#define GLOVE_TWIST_DEADBAND_DPS 15.0f   // Slower hand rotation is ignored (drift, jitter).
+#define GLOVE_RATE_TIMEOUT_US 60000u     // Older gyro readings don't steer.
+#define GLOVE_MAX_LEAD_COUNTS 1500.0f    // Most turn it can owe (about 1 to 2 turns' worth).
+#define GLOVE_SHAKE_DPS 250.0f           // A shake swings a gyro axis past this both ways
+#define GLOVE_SHAKE_WINDOW_US 500000u    // twice within this,
+#define GLOVE_SHAKE_HOLD_US 800000u      // and the >< face stays this long after.
+#define UWU_MS 2500u                     // Resting shows an uwu face this long,
+#define UWU_GAP_MIN_MS 3000u             // after a random gap of 3
+#define UWU_GAP_MAX_MS 8000u             // to 8 s.
+#define GLOVE_IDLE_HOLD_US 3000000u      // Idle waits this long after the last twist or tilt.
+
+// Glove tilt driving: fingers tipped down drives forward, up drives back.
+// Under GLOVE_PITCH_DEADBAND_DEG is neutral; the speed grows to the "gdrive"
+// speed at GLOVE_PITCH_FULL_DEG. A negative "gdrive" flips the direction.
+#define GLOVE_DRIVE_CPS 300.0f           // Full-tilt speed (gear 2, about 9 cm/s).
+#define GLOVE_PITCH_DEADBAND_DEG 15.0f
+#define GLOVE_PITCH_FULL_DEG 40.0f
 
 #endif

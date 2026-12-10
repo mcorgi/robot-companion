@@ -6,9 +6,15 @@
             "type": "process",
             "isBuildCommand": true,
             "command": "${userHome}/.pico-sdk/ninja/v1.13.2/ninja",
-            "args": ["-C", "${workspaceFolder}/build"],
+            "args": [
+                "-C",
+                "${workspaceFolder}/build"
+            ],
             "group": "build",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
             "problemMatcher": "$gcc",
             "windows": {
                 "command": "${env:USERPROFILE}/.pico-sdk/ninja/v1.13.2/ninja.exe"
@@ -18,126 +24,55 @@
             "label": "Flash Robot",
             "type": "process",
             "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "robot"],
-            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/.vscode/flash-uf2.ps1",
+                "-Target",
+                "robot"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
             "problemMatcher": "$gcc"
         },
         {
             "label": "Flash Glove",
             "type": "process",
             "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "glove"],
-            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/.vscode/flash-uf2.ps1",
+                "-Target",
+                "glove"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
             "problemMatcher": "$gcc"
         },
         {
-            "label": "Flash Robot over Wi-Fi (via bridge)",
+            "label": "Flash Robot over Wi-Fi (via glove)",
             "type": "process",
             "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-ota.ps1"],
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Flash Bridge (laptop)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "bridge"],
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Flash IMU Check (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "imu_check"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Flash ToF Check (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "distance_check"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Flash OLED Check (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "oled_check"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Flash Motor + Encoder Check (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "motor_check"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Flash Motor Duty Sweep (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "motor_sweep"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Flash Motor Position Hold (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "motor_position"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "System Check 1: IMU + ToF (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "system_check_1"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "System Check 2: + OLED (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "system_check_2"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "System Check 3: + Motors (robot)",
-            "type": "process",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                     "${workspaceFolder}/.vscode/flash-uf2.ps1", "-Target", "system_check_3"],
-            "group": "test",
-            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/.vscode/flash-ota.ps1"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
             "problemMatcher": "$gcc"
         }
     ]

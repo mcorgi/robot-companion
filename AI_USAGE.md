@@ -659,3 +659,240 @@ It added a parts checklist, a power diagram, a step-by-step first power-up, and 
 > can you add a "come back" functionality? so that the robot will spin until the front faces me and then will come back.
 
 **Output summary:** The robot can't sense where the user is (range sensor off, the glove sends only its own orientation), so Claude made "come back" return to home: where the robot was armed, or wherever `home` was last sent. `robot/homing.c` dead-reckons position from the Kalman filter's wheel travel and IMU yaw. `come` (or `come back`, `r`) turns in place until the robot points within 8° of home, then drives at 300 counts/s while steering toward it, slows near the end and stops within about 3 cm. Since the IMU's mounting decides which way a turn moves yaw, the first turn learns the sign. Other commands cancel it, it gives up after 30 s, and it prints each phase with the distance.
+
+---
+
+## 42. Expressive OLED eyes
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> ok come worked. now i want to make the eyes more animated and cute. like for example, when it wiggles i want the eyes to be like ><
+>
+> and when you push it or try to pick it up i want the eyes to be like angry but stil rly cute.
+>
+> when it turns left or right i want the eyes to look like theyre looking in that direction. i think that is already something the starter code had
+
+**Output summary:** The user confirmed that `come` worked on the robot. Codex added squeezed eyes that sway with commanded and idle wiggles, a glance into each deliberate turn, and a brief scowl with cheek marks when the IMU detects a shove or lift. The OLED draws on core 1. The robot firmware built without warnings and the eye shapes passed a software framebuffer check. Push and lift sensitivity still needs a physical trial.
+
+---
+
+## 43. Blush, a homecoming smile, and idle winks
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> can you add blush to it at all times? like tiny bit.
+>
+> and then when you tel it to come home can you make it rly happy to come back liek smile at you. maybe like ^^
+>
+> and then can you make the eyes move more when its idle? like looking around, maybe wink at you, etc.
+
+**Output summary:** Codex added two tiny strokes to each cheek, smiling `^^` eyes during a return and for about 1.2 seconds after arrival, and glances with alternating winks during quiet periods. The robot firmware built without warnings. A software framebuffer check covered the blush, gaze, winks, smile, and expression priorities. The new face is ready for a physical trial.
+
+---
+
+## 44. Sleepy eyes and spin face
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> omg also if it stays still for too long can you make it "fall asleep"? eyes animation. until you push it awake
+>
+> when it spins i want it to do >< too.
+
+**Output summary:** Codex set the sleep delay to 30 seconds of continuous rest. The face closes its eyes, breathes gently, and shows a drifting Z until the IMU senses a nudge. The spin now shares the wiggle's squeezed eyes for the duration of the turn. The firmware built without warnings. A software test checked the sleep and wake sequence, wheel motion, timer rollover, fault display, and spin completion, interruption, and timeout. Nudge sensitivity still needs a physical trial.
+
+---
+
+## 45. Closed eyes while disarmed
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> ok a couple things, i dont like the random winks get rid of those. also when it comes home i dont want the smile just the happy eyes. also when its disarmed i still want it to be asleep, like eyes closed.
+
+**Output summary:** Codex removed the idle winks and the homecoming mouth. Both idle eyes glance together, and the return face shows `^^` eyes with blush. The disarmed face starts with closed lids and stays asleep through nudges. Balancing still has its 30-second nap and push-to-wake behavior. The firmware built without warnings, and 788 simulated display frames passed.
+
+---
+
+## 46. Two-eye idle blink
+
+**Date:** 2026-12-08
+
+**Prompt:**
+
+> instead of winking i want it to blink with both eyes
+
+**Output summary:** The awake idle face now blinks both eyes together during the pause between glances. Each blink lasts about 0.2 seconds and repeats every five seconds of idle animation. The firmware built without warnings. A software framebuffer check verified both lids on every frame of two cycles.
+
+---
+
+## 47. Glove twist steering
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> instead of tilting i did like yawing left and right. i also yawed a lot
+>
+> it started as neutral. then the first one was left. and then i did back to neutral and then i did right.
+
+**Output summary:** Claude read the glove log: the left twist raised the glove's yaw (about −92° to −1°) and the right twist lowered it, with roll and pitch staying within a few degrees. The robot now turns with the hand. While a glove twist is faster than 15°/s, its yaw rate (scaled by `gturn`, default 8 wheel counts per degree) moves the heading target the wheels follow. A quick twist still finishes its turn after the hand stops, up to 1500 counts of lead. Glove packets older than 60 ms are ignored, so a dropped link stops steering. Idle wander pauses for 3 s after a twist. New console commands: `glove` toggles steering and `gturn <n>` sets the gain (negative flips it). The gain isn't stored in the tuning journal, so the format didn't change. The firmware built without warnings. It has not been tried on the robot yet.
+
+---
+
+## 48. The glove doubles as the console bridge
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> its because its the same pico for the glove and the bridge... do i need a third pico
+>
+> can we do option 2? and if i open an additional serial monitor that doesnt toggle the imu readings off does that work? like i have one that sends commands and one that sends glove imu readings
+
+**Output summary:** Claude explained that two monitors can't open one USB port at once, so the glove's readings and the robot's replies have to share one window. The glove firmware now includes the bridge's console relay. While a serial monitor has the glove's port open, typed lines go to the robot as `LINK_CONSOLE_IN` packets, with a keepalive every 500 ms, and the robot's output is printed. The robot already replies to whichever board last sent console input, so the robot firmware didn't change. The glove's `imu=` status lines are now off by default, and `!imu` toggles them. A glove that is only USB-powered, with no monitor open, doesn't relay, so it can't take the console away from a real bridge. In a follow-up, after the Wi-Fi flash task reported `Bridge not found`, the glove also learned the bridge's `!id` and `!ota` commands, so **Flash Robot over Wi-Fi** works through it. The glove firmware built without warnings. It has not been tried on hardware yet.
+
+---
+
+## 49. Glove tilt driving
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> it turned exactly the right amount! ok now lets do if it pitches down it goes forward and if it pitches up it goes back
+
+**Output summary:** Claude added glove tilt driving. Fingers tipped down past 15° drive forward, and tipped up drive back. Speed grows linearly to the `gdrive` speed (default 300 counts/s) at 40° of tilt and goes through the existing speed ramp. A negative `gdrive` flips the direction. In a follow-up, the user found that the glove's IMU is mounted turned 90°, so its roll is the hand's pitch, and fingers down lowers roll. Tilt driving now reads the negated roll instead of pitch. Keyboard drives win while they last, a glove link older than 300 ms stops tilt driving, and a tilt pauses idle wander like a twist does. `glove` now toggles twist steering and tilt driving together. The firmware built without warnings. It has not been tried on the robot yet. In the same session, the twist steering from entry 47 turned the robot the right amount at the default `gturn 8`.
+
+---
+
+## 50. Wi-Fi channel 11 and link reliability
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> also what is the wifi on? is it udp? because maybei was thinking that switching to hotspot might help? over our schools eduroam wifi
+>
+> uhhh maybe we can try moving the network to a different channel then. the thing is its just rly unreliable like if you move the pico even a little bit not pointing at the robot it disconncets
+
+**Output summary:** Claude explained that the link is UDP over the robot's own access point. It doesn't use eduroam, and a hotspot would only add a hop. The robot's access point moved from the Pico default, channel 3, which overlaps the busy channels 1 and 6, to channel 11 (`LINK_WIFI_CHANNEL` in `common/protocol.h`). Only the robot needs reflashing. Claude also noted that drops that depend on which way the glove points usually come from the hand or body blocking the antenna, or from metal and wiring near either Pico's antenna end. The firmware built without warnings. It has not been tried on hardware yet.
+
+---
+
+## 51. Higher drive speed cap for speed testing
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> i want to increase the speed because its rly slow right now. lets focus on just speed testing now, what should i do
+
+**Output summary:** Claude raised `MAX_DRIVE_CPS` from 600 to 1500 counts/s (about 45 cm/s), so `gdrive` and faster gears (`mspd`) can go past gear 4's 600 counts/s without reflashing. Defaults are unchanged. Claude also wrote a step-by-step speed test: confirm `kv 0.0002` is active, step `gdrive` up from 600 in 150 count/s steps while logging, and stop at the first sign of wobble, `max` duty, or a slow stop. The firmware built without warnings.
+
+---
+
+## 52. kv acts only on runaways
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> ok drive 750 and lean 8 is making it oscillate A LOT
+>
+> kv to 0.0001 is osicllating less
+>
+> whats the fix to fix the fact that when you push it forward it just keeps going?
+
+**Output summary:** Tests showed that the `kv` speed feedforward caused the oscillation when driving at 750 counts/s. It was 0.0002 and applied to any speed above 400 counts/s, including commanded drives. Halving it reduced the oscillation, and turning it off brought back the forward-push runaway. Claude changed kv to measure speed relative to the commanded speed (`speed_ref`). It now adds duty only when the robot runs more than 400 counts/s faster or slower than asked. At rest this is the same as before, so pushes are still caught, but a planned drive gets no extra duty. `SPEED_FF` now defaults to 0.0002. The firmware built without warnings. It has not been tried on the robot yet.
+
+---
+
+## 53. Come back no longer wiggles when home is behind it
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> why is it wiggling when i tell it to come home
+
+**Output summary:** Claude found a bug in how `come` learns which way turning moves the IMU yaw. It judged the direction by whether the angle to home grew by 10°. With home nearly behind the robot and the first guess wrong, that angle crossed 180°, wrapped around and flipped the turn direction, so the robot wiggled in place and never learned. Now it learns from how far the yaw itself moved compared with the duty it applied, and it keeps its turn direction while home is more than 150° away. The firmware built without warnings. It has not been tried on the robot yet. The pasted log also showed a small forward-and-back rocking during the turn, about 3 cm/s at roughly 3.7 Hz. That is left for a later log if it is still visible.
+
+---
+
+## 54. kv feeds forward the commanded speed
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> wait it actually stopped osciallting with this now
+>
+> gdrive 750
+
+**Output summary:** With kv acting only on runaways, the 750 counts/s drive no longer rocked. But the log showed it overshooting to 1040 counts/s. Pitch sat about 3° ahead of its target, because the angle loop was supplying the back-EMF duty (about 0.18) through tilt error. The speed loop saturated at the 6° lean limit (target −6.9°). Claude added kv × the commanded (ramped) speed to the duty, on top of the runaway term. This is a true feedforward: it doesn't depend on the measured speed, so it can't cancel the motors' natural damping, which is what made the measured-speed version rock. At rest the commanded speed is 0, so standing still and push recovery are unchanged. The log also showed a slow backward creep (about 100 counts/s) for a few seconds after stopping, from the speed integral unwinding. That is left for later. The firmware built without warnings. It has not been tried on the robot yet.
+
+---
+
+## 55. Glove shake face and a random uwu
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> can you make it so when you manually shake the glove pico back and forth it also does the >< face?
+>
+> and then can you make it so it radomlly does uwu face when its still / idle
+
+**Output summary:** Claude added shake detection on the robot, from the glove's gyro. When any axis swings past 250°/s in one direction and then the other, at least twice within 0.5 s, the robot shows the squeezed `><` eyes, swaying, until 0.8 s after the last swing. This overrides every face except a fault, including sleep. Steering twists (about 65–100°/s in earlier logs) stay under the threshold. Claude also added `eyes_uwu`: two thick U eyes and a small w mouth, with a one-pixel bob. While resting, the robot shows it for 2.5 s at random intervals, using an xorshift generator. The gap started at 8–20 s; in a follow-up the user asked for more frequent uwus, and it became 3–8 s (`UWU_GAP_MIN_MS`, `UWU_GAP_MAX_MS`). The thresholds are in `robot/config.h`. Claude checked the uwu drawing with an ASCII render of the same pixel math. The firmware built without warnings. It has not been tried on the robot yet.
+
+---
+
+## 56. Rocking at rest and saving gains
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> ok now it slightly rocks back and forth. … when its trying to be still
+>
+> i think the rocking did lessen
+>
+> save skp 0.008 calmer at rest — tuning: stop the robot and finish any OTA update firs what does this mean
+
+**Output summary:** Claude pointed out that the new kv feedforward is zero at rest, so it couldn't be causing the rocking. The log showed the speed loop rocking at about 3.7 Hz, close to its stability margin at `skp 0.010`. Claude suggested `skp 0.008`, which the user tried and found calmer. The `save` error means gains can only be saved while the robot is disarmed: send `stop`, wait for the disarmed state, then `save`. No code changed.
+
+---
+
+## 57. Repository cleanup and doc refresh
+
+**Date:** 2026-12-09
+
+**Prompt:**
+
+> clean up the repo, delete anything thats not used right now. and also add commit and push all my changes so far. add to the ai usage, make sure none of the documentation is stale
+
+**Output summary:** Claude removed what the current setup no longer uses:
+
+- **Bridge firmware:** `bridge/main.c`. The glove now does the bridge's job.
+- **Bench images:** the eight check programs (IMU, ToF, OLED, motor + encoder, motor sweep, position hold, the staged system checks, and the eye demo), with their CMake targets, VS Code tasks and `flash-uf2.ps1` entries.
+- **Duplicate build file:** `glove/pico_sdk_import.cmake`.
+- **Dead code:** functions only those images called, namely the OLED all-on diagnostic, the I2C trace, the ToF single-shot/stop/status helpers, the IMU status-name and product-ID getters, the eye demo animations, and the `#ifndef` override guards they needed in `robot/config.h`.
+
+The bench images stay recoverable from commit `cc2a7f0`, and `docs/wiring.md` explains how.
+
+Claude also updated the docs:
+
+- **README:** the glove-as-bridge setup, the speed cap, the range sensor being off by default, the shake and uwu faces, Wi-Fi channel 11, the breadboard dropout note, and the code map (added `idle`, `homing` and the flash layout files).
+- **docs/protocol.md:** the console and OTA relay now describe the glove.
+- **docs/testing.md:** corrected the `kv` description to match the code, which feeds forward the commanded speed plus any runaway.
+- **Code comments:** updated `robot/config.h` and the other source comments that still described a separate bridge Pico.
+- **docs/wiring.md:** fixed garbled characters (`Â°`, `â€“`).
+
+Both firmwares built without warnings.
