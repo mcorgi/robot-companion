@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robot Companion | ECE 4760/5730</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="eyes.js" defer></script>
+  <script src="figures.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Robot Companion</h1>
+    <p>ECE 4760/5730 Final Project<br>Nathaniel Su (nbs63), Sandra Tang (st2232), Benson Zhuo (bz356)</p>
+  </header>
+
+  <nav aria-label="Report sections">
+    <a href="#introduction">Introduction</a>
+    <a href="#demo">Demo</a>
+    <a href="#design">High-level design</a>
+    <a href="#implementation">Program and hardware</a>
+    <a href="#results">Results</a>
+    <a href="#conclusions">Conclusions</a>
+    <a href="#appendices">Appendices</a>
+    <a href="#references">References</a>
+  </nav>
+
+  <main>
+    <section id="introduction">
+      <h2>Introduction</h2>
+      <p>We designed a self-balancing robot companion that is controlled wirelessly through a glove. The robot balances upright on two wheels and can move forward, backward, and turn in either direction. Through a combination of hand gestures and finger-operated buttons, the user can drive the robot around and trigger preset behaviors that give it a more playful and expressive personality, and an OLED screen on the robot shows a pair of animated eyes.</p>
+      <p>Our rationale was twofold. We wanted to create a project that encourages human interaction with lively expression and playful feedback, while also integrating embedded control systems through cascaded angle, speed, and wheel position control loops. This let us tackle interesting technical challenges while building something with a human-centered purpose.</p>
+      <!-- Replace with a photo of the robot and glove together. -->
+      <figure>
+        <div class="photo placeholder"><p>Photo: robot and glove</p></div>
+      </figure>
+    </section>
+
+    <section id="demo">
+      <h2>Demonstration video</h2>
+      <!-- Replace the placeholder div with the video, for example:
+           <iframe src="https://www.youtube.com/embed/VIDEO_ID" title="Robot Companion demonstration" allowfullscreen></iframe> -->
+      <div class="video placeholder"><p>Add the YouTube embed here.</p></div>
+    </section>
+
+    <section id="design">
+      <h2>High-level design</h2>
+      <p>The system uses two Raspberry Pi Pico 2 W boards, one on the robot and one on the glove. The robot Pico takes in the robot IMU, the wheel encoders, and the time-of-flight sensor, in addition to the IMU and button data that the glove Pico sends over Wi-Fi, and uses all of it to balance, move around, and follow commands. Status messages, data, and commands are sent between the robot and the glove over Wi-Fi. The glove can also be plugged into a laptop to show the robot’s serial monitor and to update the robot’s firmware over the air.</p>
+      <figure>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs></svg>
+<svg class="arch" viewBox="0 0 900 320" role="img" aria-labelledby="sys-title sys-desc">
+  <title id="sys-title">System overview</title>
+  <desc id="sys-desc">The glove Pico W reads an MPU6050 IMU and eight buttons and sends hand angles and button presses to the robot Pico W over Wi-Fi every 20 ms. The robot replies with its status and console output. The robot reads a BNO085 IMU, wheel encoders and a time-of-flight sensor, and drives the motors and OLED. A laptop connects to the glove over USB serial for the console and over-the-air updates.</desc>
+  <rect class="box sensor" x="200" y="20" width="85" height="50"/>
+  <text class="box-title" x="242.5" y="42" text-anchor="middle">MPU6050</text>
+  <text class="box-note" x="242.5" y="58" text-anchor="middle">IMU</text>
+  <rect class="box sensor" x="295" y="20" width="85" height="50"/>
+  <text class="box-title" x="337.5" y="50" text-anchor="middle">8 buttons</text>
+  <rect class="box main" x="200" y="120" width="180" height="90"/>
+  <text class="box-title" x="290.0" y="162" text-anchor="middle">Glove</text>
+  <text class="box-note" x="290.0" y="178" text-anchor="middle">Pico 2 W</text>
+  <rect class="box sensor" x="600" y="20" width="86" height="50"/>
+  <text class="box-title" x="643.0" y="42" text-anchor="middle">BNO085</text>
+  <text class="box-note" x="643.0" y="58" text-anchor="middle">IMU</text>
+  <rect class="box sensor" x="697" y="20" width="86" height="50"/>
+  <text class="box-title" x="740.0" y="42" text-anchor="middle">Wheel</text>
+  <text class="box-note" x="740.0" y="58" text-anchor="middle">encoders</text>
+  <rect class="box sensor" x="794" y="20" width="86" height="50"/>
+  <text class="box-title" x="837.0" y="42" text-anchor="middle">ToF</text>
+  <text class="box-note" x="837.0" y="58" text-anchor="middle">sensor</text>
+  <rect class="box main" x="600" y="120" width="280" height="90"/>
+  <text class="box-title" x="740.0" y="162" text-anchor="middle">Robot</text>
+  <text class="box-note" x="740.0" y="178" text-anchor="middle">Pico 2 W</text>
+  <rect class="box output" x="620" y="260" width="110" height="50"/>
+  <text class="box-title" x="675.0" y="290" text-anchor="middle">Motors</text>
+  <rect class="box output" x="750" y="260" width="110" height="50"/>
+  <text class="box-title" x="805.0" y="290" text-anchor="middle">OLED eyes</text>
+  <rect class="box ext" x="10" y="135" width="100" height="60"/>
+  <text class="box-title" x="60.0" y="170" text-anchor="middle">Laptop</text>
+  <path class="edge" d="M242,70 L242,118" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M337,70 L337,118" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M643,70 L643,118" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M740,70 L740,118" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M837,70 L837,118" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M675,210 L675,258" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M805,210 L805,258" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M112,165 L198,165" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="155" y="155" text-anchor="middle">USB serial</text>
+  <text class="edge-label" x="155" y="186" text-anchor="middle">console,</text>
+  <text class="edge-label" x="155" y="202" text-anchor="middle">OTA updates</text>
+  <path class="edge wifi" d="M382,145 L598,145" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="490" y="120" text-anchor="middle">hand angles + buttons</text>
+  <text class="edge-label" x="490" y="137" text-anchor="middle">every 20 ms</text>
+  <path class="edge wifi" d="M598,185 L382,185" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="490" y="206" text-anchor="middle">status reply, console output</text>
+  <text class="edge-label wifi-label" x="490" y="168" text-anchor="middle">Wi-Fi (UDP)</text>
+</svg>
+        <figcaption>Figure 1. System overview.</figcaption>
+      </figure>
+
+      <h3>Program structure</h3>
+      <p>The robot splits its work across the two cores of the Pico.</p>
+      <ul>
+        <li><b>Core 0</b> runs the control loop. It waits for a 5 ms timer tick, reads the IMU and encoders, reads inputs from core 1, checks the safety state machine, and runs the control loop if the robot is balancing (otherwise it cancels everything). It also detects sudden bumps for the OLED, sends telemetry to core 1, saves tuning values, and resets the Pico if the tick stalls for 100 ms.</li>
+        <li><b>Core 1</b> reads the time-of-flight sensor and the Wi-Fi inputs, passes inputs to core 0 and reads its telemetry, prints console output, sends a status reply to the glove, updates the OLED, and restarts Wi-Fi if needed. Glove inputs, console commands, and OTA updates are handled in interrupts when a Wi-Fi packet arrives.</li>
+        <li><b>The glove</b> reads its IMU and buttons, sends them to the robot over Wi-Fi, controls an LED that shows the connection status, and prints the robot’s console output.</li>
+      </ul>
+
+      <figure>
+<svg class="arch" viewBox="0 0 960 500" role="img" aria-labelledby="robot-title robot-desc">
+  <title id="robot-title">Robot firmware</title>
+  <desc id="robot-desc">Core 1 handles Wi-Fi from the glove, the command handler, the time-of-flight sensor and the OLED eyes. It shares commands, gains and range with core 0, and reads back telemetry. Core 0 runs every 5 ms: it reads the BNO085 and wheel encoders, estimates the robot's state, plans the motion, and runs the balance cascade that drives the motors. The safety state machine only lets the motors run while balancing.</desc>
+  <rect class="group" x="10" y="10" width="940" height="170"/>
+  <text class="group-label" x="22" y="32">Core 1: Wi-Fi, sensors, display (5 ms loop)</text>
+  <rect class="box" x="30" y="60" width="180" height="70"/>
+  <text class="box-title" x="120.0" y="92" text-anchor="middle">Wi-Fi (UDP)</text>
+  <text class="box-note" x="120.0" y="108" text-anchor="middle">glove, console, OTA</text>
+  <rect class="box" x="260" y="60" width="180" height="70"/>
+  <text class="box-title" x="350.0" y="92" text-anchor="middle">Command handler</text>
+  <text class="box-note" x="350.0" y="108" text-anchor="middle">buttons, console, gains</text>
+  <rect class="box sensor" x="490" y="60" width="170" height="70"/>
+  <text class="box-title" x="575.0" y="92" text-anchor="middle">ToF sensor</text>
+  <text class="box-note" x="575.0" y="108" text-anchor="middle">VL53L0X</text>
+  <rect class="box output" x="710" y="60" width="210" height="70"/>
+  <text class="box-title" x="815.0" y="92" text-anchor="middle">OLED eyes</text>
+  <text class="box-note" x="815.0" y="108" text-anchor="middle">128×64, 20 Hz</text>
+  <path class="edge" d="M212,95 L258,95" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+  <rect class="box shared" x="30" y="200" width="900" height="40"/>
+  <text class="box-title" x="480.0" y="225" text-anchor="middle">Shared state (critical section)</text>
+  <path class="edge" d="M350,130 L350,198" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M575,130 L575,198" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M815,198 L815,132" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="824" y="170" text-anchor="start">telemetry</text>
+  <rect class="group" x="10" y="260" width="940" height="230"/>
+  <text class="group-label" x="22" y="282">Core 0: balance (5 ms tick, watchdog)</text>
+  <rect class="box sensor" x="25" y="320" width="150" height="70"/>
+  <text class="box-title" x="100.0" y="352" text-anchor="middle">BNO085 IMU</text>
+  <text class="box-note" x="100.0" y="368" text-anchor="middle">+ wheel encoders</text>
+  <rect class="box" x="205" y="320" width="155" height="70"/>
+  <text class="box-title" x="282.5" y="343" text-anchor="middle">State estimate</text>
+  <text class="box-note" x="282.5" y="360" text-anchor="middle">pitch, yaw, Kalman</text>
+  <text class="box-note" x="282.5" y="377" text-anchor="middle">position + speed</text>
+  <rect class="box" x="390" y="320" width="165" height="70"/>
+  <text class="box-title" x="472.5" y="343" text-anchor="middle">Motion planner</text>
+  <text class="box-note" x="472.5" y="360" text-anchor="middle">glove tilt, buttons,</text>
+  <text class="box-note" x="472.5" y="377" text-anchor="middle">wander, home</text>
+  <rect class="box" x="585" y="320" width="165" height="70"/>
+  <text class="box-title" x="667.5" y="343" text-anchor="middle">Balance cascade</text>
+  <text class="box-note" x="667.5" y="360" text-anchor="middle">position → speed</text>
+  <text class="box-note" x="667.5" y="377" text-anchor="middle">→ angle PID</text>
+  <rect class="box output" x="780" y="320" width="150" height="70"/>
+  <text class="box-title" x="855.0" y="352" text-anchor="middle">Motors</text>
+  <text class="box-note" x="855.0" y="368" text-anchor="middle">L298N, PWM</text>
+  <rect class="box" x="390" y="420" width="165" height="52"/>
+  <text class="box-title" x="472.5" y="442" text-anchor="middle">Safety state</text>
+  <text class="box-note" x="472.5" y="460" text-anchor="middle">machine</text>
+  <path class="edge" d="M175,355 L203,355" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M360,355 L388,355" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M555,355 L583,355" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M750,355 L778,355" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M472,240 L472,318" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="481" y="284" text-anchor="start">commands, range</text>
+  <path class="edge" d="M668,318 L668,242" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="677" y="284" text-anchor="start">state, pitch, speed</text>
+  <path class="edge" d="M282,390 L282,446 L388,446" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="290" y="438" text-anchor="start">tilt, IMU fresh</text>
+  <path class="edge gate" d="M555,446 L668,446 L668,392" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="677" y="452" text-anchor="start">motors on only while BALANCING</text>
+</svg>
+        <figcaption>Figure 2. Robot firmware. Each core runs its own loop, and the two share a small block of state.</figcaption>
+      </figure>
+
+      <h3>Control structure</h3>
+      <p>A two-wheeled robot can’t just drive forward. It has to lean forward first, and the wheels then chase the lean. The robot balances with a cascade of loops that run every 5 ms, where each loop sets the target for the next: a position loop sets the speed, a speed PI loop sets how far to lean, and an angle PID loop sets the motor duty.</p>
+      <table>
+        <thead><tr><th scope="col">Loop</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">Gains</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Position (P)</th><td>Distance from the target spot</td><td>Speed command</td><td><code>spkp 0.5</code> in still mode, <code>pkp 0</code> in wander mode</td></tr>
+          <tr><th scope="row">Speed (PI)</th><td>Speed error</td><td>Target lean, limited to 6°</td><td><code>skp 0.010</code>, <code>ski 0.003</code></td></tr>
+          <tr><th scope="row">Angle (PID)</th><td>Pitch minus target pitch</td><td>Wheel duty</td><td><code>akp 0.06</code>, <code>aki 0</code>, <code>akd 0.0045</code></td></tr>
+        </tbody>
+      </table>
+      <p>The gain names follow one pattern: the first letter is the loop (a = angle, s = speed, p = position) and kp, ki, and kd are the three PID terms. On top of the cascade, <code>kv</code> adds duty to make up for the motors’ back-EMF at speed, <code>dead</code> (0.15) is a friction offset added to every wheel duty, and the duty is capped at 0.85.</p>
+    </section>
+
+    <section id="implementation">
+      <h2>Program and hardware design</h2>
+
+      <h3>Glove</h3>
+      <p>We planned a 3D printed glove, but we didn’t have enough time to make a real one. Instead, our “glove” is the Pico W and a breadboard with the MPU6050 IMU and eight push buttons, held to the back of the hand with a rubber band. At startup the glove averages one second of still readings to estimate the gyro bias, and a complementary filter combines the gyro and accelerometer to get the hand’s pitch and roll.</p>
+      <figure>
+<svg class="arch" viewBox="0 0 900 340" role="img" aria-labelledby="glove-title glove-desc">
+  <title id="glove-title">Glove firmware</title>
+  <desc id="glove-desc">The MPU6050 readings go through gyro bias calibration and a complementary filter. The buttons are debounced and counted. Both go into the glove packet, sent to the robot over Wi-Fi every 20 ms. The robot's status reply drives the link LED. Console lines and OTA updates from the laptop are relayed to the robot through the glove.</desc>
+  <rect class="box sensor" x="20" y="30" width="150" height="56"/>
+  <text class="box-title" x="95.0" y="54" text-anchor="middle">MPU6050 IMU</text>
+  <text class="box-note" x="95.0" y="72" text-anchor="middle">200 Hz, I2C</text>
+  <rect class="box" x="220" y="30" width="200" height="56"/>
+  <text class="box-title" x="320.0" y="54" text-anchor="middle">Orientation filter</text>
+  <text class="box-note" x="320.0" y="72" text-anchor="middle">gyro bias + complementary</text>
+  <rect class="box sensor" x="20" y="120" width="150" height="56"/>
+  <text class="box-title" x="95.0" y="153" text-anchor="middle">8 buttons</text>
+  <rect class="box" x="220" y="120" width="200" height="56"/>
+  <text class="box-title" x="320.0" y="144" text-anchor="middle">Debounce</text>
+  <text class="box-note" x="320.0" y="162" text-anchor="middle">+ press counters</text>
+  <rect class="box" x="470" y="60" width="180" height="86"/>
+  <text class="box-title" x="560.0" y="91" text-anchor="middle">Glove packet</text>
+  <text class="box-note" x="560.0" y="108" text-anchor="middle">angles, gyro rates,</text>
+  <text class="box-note" x="560.0" y="125" text-anchor="middle">buttons, presses</text>
+  <rect class="box ext" x="20" y="210" width="150" height="56"/>
+  <text class="box-title" x="95.0" y="234" text-anchor="middle">Laptop</text>
+  <text class="box-note" x="95.0" y="252" text-anchor="middle">USB serial</text>
+  <rect class="box" x="220" y="210" width="200" height="56"/>
+  <text class="box-title" x="320.0" y="234" text-anchor="middle">Console / OTA bridge</text>
+  <text class="box-note" x="320.0" y="252" text-anchor="middle">relays laptop ↔ robot</text>
+  <rect class="box output" x="220" y="280" width="200" height="50"/>
+  <text class="box-title" x="320.0" y="302" text-anchor="middle">Link LED</text>
+  <text class="box-note" x="320.0" y="318" text-anchor="middle">off / blinking / solid</text>
+  <rect class="box ext" x="740" y="30" width="140" height="300"/>
+  <text class="box-title" x="810.0" y="185" text-anchor="middle">Robot</text>
+  <path class="edge" d="M170,58 L218,58" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M170,148 L218,148" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M420,58 L445,58 L445,90 L468,90" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M420,148 L445,148 L445,116 L468,116" marker-end="url(#arch-arrow)"/>
+  <path class="edge wifi" d="M650,103 L738,103" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="694" y="93" text-anchor="middle">every 20 ms</text>
+  <path class="edge" d="M172,238 L218,238" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+  <path class="edge wifi" d="M422,238 L738,238" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="580" y="228" text-anchor="middle">console lines, OTA chunks</text>
+  <path class="edge wifi" d="M738,305 L422,305" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="580" y="297" text-anchor="middle">status reply</text>
+</svg>
+        <figcaption>Figure 3. Glove firmware.</figcaption>
+      </figure>
+      <p>To drive, the user moves forward by pitching the hand down and backward by pitching it up. The first 15° of tilt does nothing, so a relaxed hand doesn’t move the robot. From 15° to 60° the speed grows linearly from 0 to 1,200 counts/s (36 cm/s), and it caps at 60°. The robot ramps toward that speed at 1,000 counts/s². Rolling the hand left or right turns the robot with the same scaling, up to a target of 1,500 counts/s, which is how much faster the outer wheel moves than the inner one.</p>
+
+      <figure id="glove-map" class="explorer">
+        <div class="explorer-controls">
+          <fieldset>
+            <legend>Glove motion</legend>
+            <label><input type="radio" name="glove-mode" value="drive" checked> Pitch (drive)</label>
+            <label><input type="radio" name="glove-mode" value="turn"> Roll (turn)</label>
+          </fieldset>
+          <label class="slider">
+            Hand angle: <output data-out="angle">+40°</output>
+            <input type="range" min="-75" max="75" step="1" value="40">
+          </label>
+        </div>
+        <svg viewBox="0 0 600 300" role="img" aria-label="Commanded speed is zero within 15 degrees of level, grows linearly to its maximum at 60 degrees, and stays capped beyond."></svg>
+        <p class="readout" data-out="readout" aria-live="polite"></p>
+        <figcaption>Figure 4. Glove angle to commanded speed or turn rate. Move the slider to try different hand angles.</figcaption>
+      </figure>
+
+      <p>The buttons trigger the robot’s other behaviors:</p>
+      <table>
+        <thead><tr><th scope="col">Button</th><th scope="col">Behavior</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td><b>Arm / disarm.</b> Arms the robot, or disarms it if it is already armed.</td></tr>
+          <tr><th scope="row">2</th><td><b>Still / wander.</b> In wander mode, after 1–3 seconds with no glove input the robot picks one of three things to do. It rolls (50% chance) at 300 counts/s for 0.8–1.6 seconds in a random direction, returning if it gets more than 25 cm from where wandering started. It turns (40%) left or right by a random 60–180°. Or it wiggles (10%).</td></tr>
+          <tr><th scope="row">3</th><td><b>Wiggle.</b> Turns with ±0.08 duty, flipping direction every 150 ms, for three left-right cycles (900 ms total).</td></tr>
+          <tr><th scope="row">4</th><td><b>Set home.</b> Marks a location. The robot then keeps track of how far it has moved using the wheel counts and the yaw angle.</td></tr>
+          <tr><th scope="row">5</th><td><b>Return home.</b> Turns in place with ±0.12 duty, slowing to ±0.08 for the last 30 percent. Once it points within 8° of home it drives at 300 counts/s, slowing for the last 5 cm, and stops within 3 cm. It gives up after 30 seconds.</td></tr>
+          <tr><th scope="row">6</th><td><b>Spin.</b> A full turn in place with a fixed duty of ±0.12.</td></tr>
+          <tr><th scope="row">7</th><td><b>Circle.</b> Drives in a loop at 1,200 counts/s with a fixed turn of ±0.20 duty. It ramps up fast at 2,500 counts/s², slows down at 300 counts/s² before stopping, and gives up after 20 seconds if it hasn’t turned 360°.</td></tr>
+          <tr><th scope="row">8</th><td><b>Halt.</b> Press once to halt the current command and ignore all glove input except arm/disarm. Press again to go back to normal.</td></tr>
+        </tbody>
+      </table>
+      <p>The planner gives commands this priority: halt, then wiggle/return/spin/circle, then glove orientation, then wander.</p>
+      <!-- Optional: add a photo of the glove with the buttons labeled. -->
+
+      <h3>Wi-Fi communication</h3>
+      <p>The robot Pico hosts its own Wi-Fi network as an access point on 2.4 GHz channel 11. We picked channel 11 because the Pico’s default channel (3) overlaps the busy channels 1 and 6. The robot is always 192.168.4.1 and the glove joins at a fixed address, 192.168.4.2, so there is no DHCP server. No router, school Wi-Fi, or internet is involved: the two Picos talk directly.</p>
+      <p>We used UDP instead of TCP. Glove data is sent 50 times a second, so a lost packet is replaced 20 ms later anyway, and resending it would only deliver stale data late. Everything goes over one UDP port, 4210, on both boards. The first byte of every packet is a type tag (glove state, robot status, console in/out, and the OTA types), and the packets are C structs sent as raw bytes. That is safe because both boards are the same chip with the same compiler, so the memory layout matches. A packet with the wrong tag or length is ignored, and whenever a struct changes its tag changes too, so old firmware ignores new packets instead of misreading them.</p>
+      <p>Every 20 ms the glove sends the buttons held, a press counter per button, whether its IMU is OK, the hand’s roll, pitch, and yaw, and the gyro rates on three axes. Arming uses the button 1 press counter, not whether it is held, so a press still counts even if some packets are lost. The robot replies to every glove packet with a status packet (state, armed, pitch). The glove’s LED shows the link: off means it is searching for the network, blinking means it joined but the robot isn’t replying, and solid means linked.</p>
+      <p>Glove data older than 300 ms counts as “glove gone,” so tilt driving stops, and gyro data older than 60 ms doesn’t steer, so a dropped link stops a turn. Losing the link never disarms the robot. It just keeps balancing in place.</p>
+      <p>The glove also doubles as the laptop’s serial connection to the robot. With the glove plugged into the laptop and a serial monitor open, each typed line becomes one UDP packet to the robot. On the robot, the Wi-Fi console is registered as a second stdio driver, so every printf and every serial command works the same over USB or Wi-Fi. This let us tune the robot without a cable.</p>
+
+      <h3>Sensors and state estimation</h3>
+      <p>The robot uses a BNO085 IMU over SPI. The BNO085 internally combines its gyro and accelerometer, and we convert its quaternion output to pitch, roll, and yaw in degrees. Pitch rate comes directly from the gyro. Yaw drifts slowly because we use the game rotation vector, which has no compass. The IMU pulls its INT pin low when data is waiting.</p>
+      <p>Each wheel motor has a quadrature encoder. A PIO block reads the two encoder pins and counts each tick independently of the cores. One wheel turn is 684 counts. Because the encoders measure the wheel relative to the body, we add the body pitch (converted to counts) to the average of the left and right counts. That position, along with the BNO085’s linear acceleration, goes into a Kalman filter that outputs a smooth position and velocity.</p>
+      <p>An L298N dual H-bridge drives the two DC motors. To turn, one wheel gets +x duty and the other gets −x. A heading hold (<code>hkp 0.002</code>) keeps the left−right wheel count difference at its target, so the robot drives straight, and steering just moves that target.</p>
+
+      <h3>Safety state machine</h3>
+      <figure>
+        <svg class="fsm" viewBox="0 0 900 400" role="img" aria-labelledby="fsm-title fsm-desc">
+          <title id="fsm-title">Safety state machine</title>
+          <desc id="fsm-desc">WAIT_UPRIGHT moves to BALANCING after an arm request and two seconds upright. BALANCING returns to WAIT_UPRIGHT on disarm. BALANCING moves to FALLEN past 32 degrees, to IMU_LOST after 35 ms without IMU data, and to LOOP_FAULT when a control tick is more than 10 ms late. An arm press moves FALLEN back to WAIT_UPRIGHT. IMU_LOST and LOOP_FAULT need a restart.</desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="arrowhead"/>
+            </marker>
+          </defs>
+
+          <path class="edge" d="M780,58 C780,0 120,0 120,158" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="450" y="58" text-anchor="middle">arm press</text>
+
+          <path class="edge" d="M232,180 L338,180" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="285" y="156" text-anchor="middle">arm +</text>
+          <text class="edge-label" x="285" y="172" text-anchor="middle">upright 2 s</text>
+
+          <path class="edge" d="M338,218 L232,218" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="285" y="240" text-anchor="middle">disarm</text>
+
+          <path class="edge" d="M560,178 L668,98" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="600" y="120" text-anchor="end">tilt &gt; 32°</text>
+
+          <path class="edge" d="M560,200 L668,200" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="614" y="190" text-anchor="middle">IMU stale</text>
+          <text class="edge-label" x="614" y="222" text-anchor="middle">35 ms</text>
+
+          <path class="edge" d="M560,222 L668,302" marker-end="url(#arrow)"/>
+          <text class="edge-label" x="600" y="290" text-anchor="end">tick &gt; 10 ms late</text>
+
+          <g class="state">
+            <rect x="20" y="160" width="210" height="80"/>
+            <text x="125" y="206" text-anchor="middle" class="state-name">WAIT_UPRIGHT</text>
+          </g>
+          <g class="state state-live">
+            <rect x="340" y="160" width="220" height="80"/>
+            <text x="450" y="196" text-anchor="middle" class="state-name">BALANCING</text>
+            <text x="450" y="218" text-anchor="middle" class="state-note">motors on</text>
+          </g>
+          <g class="state">
+            <rect x="670" y="60" width="210" height="70"/>
+            <text x="775" y="101" text-anchor="middle" class="state-name">FALLEN</text>
+          </g>
+          <g class="state">
+            <rect x="670" y="165" width="210" height="70"/>
+            <text x="775" y="206" text-anchor="middle" class="state-name">IMU_LOST</text>
+          </g>
+          <g class="state">
+            <rect x="670" y="270" width="210" height="70"/>
+            <text x="775" y="311" text-anchor="middle" class="state-name">LOOP_FAULT</text>
+          </g>
+        </svg>
+        <figcaption>Figure 5. Safety state machine.</figcaption>
+      </figure>
+      <ul>
+        <li><b>WAIT_UPRIGHT</b>: the robot starts in this state and returns to it when it is disarmed (button 1).</li>
+        <li><b>BALANCING</b>: requires an arm request (button 1) and the robot being held upright for 2 seconds, within 5° of the balance point, with roll under 6° and the wheels not turning. This is the only state where the motors are on and the rest of the control loop runs.</li>
+        <li><b>FALLEN</b>: the robot tilts past 32°. Pressing arm again starts over from WAIT_UPRIGHT.</li>
+        <li><b>IMU_LOST</b>: IMU data is stale for 35 ms.</li>
+        <li><b>LOOP_FAULT</b>: a control tick arrives more than 10 ms late.</li>
+      </ul>
+
+      <h3>OLED eyes</h3>
+      <p>The OLED is a 128×64 screen redrawn at 20 Hz from core 1. The eye animation is adapted from Intellar’s <code>oled_eye_display</code>. The faces below are our eye code ported to JavaScript, so they are drawn the same way as on the robot.</p>
+      <figure>
+        <ul class="faces">
+          <li><div class="oled"><canvas data-face="awake" aria-hidden="true"></canvas></div>Full open eyes with a quick blink every 3.6 s when balancing and driving</li>
+          <li><div class="oled"><canvas data-face="armed" aria-hidden="true"></canvas></div>Half-open eyes when armed and waiting for the 2 s upright hold</li>
+          <li><div class="oled"><canvas data-face="steady" aria-hidden="true"></canvas></div>Short calm eyes with a slow blink every 4 s when resting in still mode</li>
+          <li><div class="oled"><canvas data-face="idle" aria-hidden="true"></canvas></div>Taller eyes blinking and glancing left and right when resting in wander mode</li>
+          <li><div class="oled"><canvas data-face="uwu" aria-hidden="true"></canvas></div>uwu eyes every 8 s of rest in wander mode</li>
+          <li><div class="oled"><canvas data-face="sleep" aria-hidden="true"></canvas></div>Sleeping eyes when disarmed or in still mode</li>
+          <li><div class="oled"><canvas data-face="squeeze" aria-hidden="true"></canvas></div>Squeezed eyes when the glove is shaken quickly, or during a spin or wiggle</li>
+          <li><div class="oled"><canvas data-face="grumpy" aria-hidden="true"></canvas></div>Grumpy eyes for 0.8 s after a jolt over 2.5 m/s²</li>
+          <li><div class="oled"><canvas data-face="home" aria-hidden="true"></canvas></div>Happy eyes when returning home</li>
+          <li><div class="oled"><canvas data-face="fault" aria-hidden="true"></canvas></div>Closed eyes when faulting</li>
+        </ul>
+        <figcaption>Figure 6. The robot’s eye expressions.</figcaption>
+      </figure>
+
+      <h3>Over-the-air updates</h3>
+      <p>We added over-the-air (OTA) updates so we could flash new robot firmware without a USB cable. A laptop script builds <code>robot.bin</code> (about 360 KB), computes its CRC-32, and finds the glove by asking every Pico on USB <code>!id</code> and waiting for <code>!bridge</code>. The glove forwards the update to the robot with three packet types:</p>
+      <ol>
+        <li><b>BEGIN</b> (image size and CRC): the robot refuses if it is armed or the image is too big.</li>
+        <li><b>DATA</b> (offset and 1 KB of data): sent in order. Every packet gets exactly one reply, and the glove waits up to 2 s for it. If there is no reply, the script resends the same chunk, up to 6 tries. If a chunk arrives twice, the robot acknowledges it again without rewriting it, so a lost reply can’t corrupt the image.</li>
+        <li><b>END</b>: the robot recomputes the CRC over the staged image. A mismatch rejects the update and the old firmware keeps running.</li>
+      </ol>
+      <p>Chunks are staged in a separate area of flash starting at 1 MiB, not over the running program, and the last 8 KiB of flash (the saved tuning values) is never touched. Flash is written from core 1 while core 0 is briefly paused, because nothing can run from flash while it is being written. To install, core 0 stops the watchdog, resets core 1, turns off interrupts, and copies the staged image over the program sector by sector, running from RAM because it is overwriting its own code. It then writes a marker into a watchdog scratch register and reboots, so the robot knows it was an install and not a crash. BOOTSEL over USB still works as a fallback.</p>
+
+      <h3>Mechanical design</h3>
+      <p>We designed and 3D printed the robot chassis ourselves. It holds the power switch, motor driver, wheels, time-of-flight sensor, OLED screen, and IMU, fastened with M3/M4 screws, heat-set inserts, and zip ties. We also planned a 3D printed glove to hold the buttons, Pico W, and IMU, but ran out of time, so the glove electronics stayed on a breadboard tied to the hand with a rubber band.</p>
+      <!-- Add the CAD renders or print photos here. -->
+      <figure>
+        <div class="photo placeholder"><p>3D print design</p></div>
+      </figure>
+
+      <h3>Use of AI</h3>
+      <p>We used Claude Code to review driver gaps, implement portions of the glove firmware and wireless protocol, and help interpret tuning logs. Our project log records the prompts and resulting changes. We used motor tests and telemetry from the physical robot to decide which gains to keep. Codex helped draft this website from our project notes and firmware, and Claude Code built its interactive figures.</p>
+    </section>
+
+    <section id="results">
+      <h2>Results</h2>
+
+      <h3>Bench tests</h3>
+      <p>Before balancing, we tested the motors on the bench (Dec 7).</p>
+      <ul>
+        <li><b>Duty sweep:</b> speed vs. duty was linear (R² = 0.999), with a deadband of about 0.16 duty. This became the friction offset.</li>
+        <li><b>Counts per wheel turn:</b> 684, measured by hand. That means about 15.5:1 gearing, not the 9.6:1 on the listing.</li>
+        <li><b>Single-motor position hold (PD):</b> moves settled in 290–300 ms within ±1° with no overshoot, which we judged fast enough to balance.</li>
+        <li><b>Torque:</b> at the 0.85 duty cap there is about 1.5–2.5× margin to recover from a 10–15° lean (0.55 was marginal).</li>
+        <li>Early stalls turned out to be the bench supply not outputting. In the first balance code, the left motor and encoder signs were flipped because of the mirrored mount.</li>
+      </ul>
+
+      <h3>Tuning</h3>
+      <p>To tune, we built tools to change gains live over the console (for example <code>akp 0.06</code>), log a 50 Hz CSV (ms, state, pitch, rate, target, velocity, duty), and keep a flash journal where <code>save &lt;note&gt;</code> keeps a trial and <code>reject &lt;note&gt;</code> restores the previous gains. With the Wi-Fi console bridge, tuning happened untethered.</p>
+      <p>We tuned the angle loop alone first (<code>skp 0</code>, <code>ski 0</code>, <code>pkp 0</code>, <code>aki 0</code>): raise akp until it catches a lean but rocks, then raise akd until the rocking dies, then adjust the trim until it stops driving one way. Then we brought back skp, then ski. We made one change per trial, then read pitch vs. target, duty, speed, and the rocking frequency from the log before saving or rejecting.</p>
+      <table>
+        <thead><tr><th scope="col">Trial</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>ski 0</code></td><td>Rejected: drove forward continuously. ski also corrects trim error, so it stays at 0.003.</td></tr>
+          <tr><td><code>trim -1.5</code>, <code>-1.1</code></td><td>Rejected: drifted backward.</td></tr>
+          <tr><td><code>trim -0.9</code></td><td>Kept: much smaller lurch after arming.</td></tr>
+          <tr><td><code>akp 0.08</code></td><td>Rejected: fast wobble.</td></tr>
+          <tr><td><code>akp 0.07</code></td><td>Rejected: wobble bursts when the wheels break loose, even with akd 0.0055. akp stayed 0.06.</td></tr>
+          <tr><td><code>akd 0.0045</code></td><td>Kept: swing about halved, tilt tracks target within 0.5–1.4°.</td></tr>
+          <tr><td><code>dead 0.15</code></td><td>Kept: less cruising, wheels free sooner after sticking.</td></tr>
+          <tr><td><code>skp 0.008</code>, <code>0.010</code></td><td>Kept: rolls shortened from 1–2 s to 0.3–0.5 s. 0.010 became the default.</td></tr>
+          <tr><td><code>skp 0.012</code></td><td>Rejected: growing oscillation about 3 times a second.</td></tr>
+        </tbody>
+      </table>
+      <p>The trim of −0.9° is the balance point. The robot’s center of mass isn’t exactly over the axle because it is front-heavy, so “balanced” is about 0.9° back from 0° on the IMU. If trim is wrong, the robot thinks it is leaning when it isn’t and keeps driving one way.</p>
+
+      <!-- Add a tuning plot from the 50 Hz log, e.g. pitch and target pitch vs. time before and after akd 0.0045. -->
+      <figure>
+        <div class="plot placeholder"><p>Tuning plot</p></div>
+      </figure>
+
+      <h3>Forward push runaway</h3>
+      <p>When pushed backward the robot caught itself, but when pushed forward it ran away. Our first guess was the lean limit, but <code>lean 9</code> didn’t fix it. The log showed the target pinned at −9.9° while the tilt stayed 5–6° short at only 0.3–0.4 duty, and the speed reached 2,000 counts/s.</p>
+      <p>The problem was back-EMF. A spinning motor pushes back in proportion to its speed, which uses up duty, so at speed the angle loop couldn’t get enough net duty to lean back and brake. We added <code>kv</code>, duty per count/s of speed, measured at about 0.0002 (0.36 duty held 2,000 counts/s). It took four versions:</p>
+      <ol>
+        <li><b>kv × measured speed:</b> 3 Hz oscillation at rest, growing to ±2,000 counts/s. Back-EMF naturally damps the rocking, and kv cancelled that damping.</li>
+        <li><b>kv only on speed beyond 400 counts/s:</b> fixed rest and still caught pushes. But when we raised the drive cap from 600 to 1,500 counts/s (Dec 9), a 750 counts/s drive oscillated, because it still acted on the measured speed during a planned drive.</li>
+        <li><b>kv on speed relative to the commanded speed</b> (only runaways more than 400 counts/s past the command): the 750 drive stopped oscillating, but it overshot to 1,040 counts/s because the robot had to tilt about 3° past its target to get the back-EMF duty (about 0.18).</li>
+        <li><b>kv × commanded speed, plus the runaway term</b> (current): a true feedforward that ignores the measured speed, so it can’t oscillate. At rest the commanded speed is 0, so balance and push recovery are unchanged.</li>
+      </ol>
+      <p>Last, glove driving rocked because the hand is never steady, so we made the speed ramp smooth.</p>
+
+      <!-- Add a plot of the forward-push runaway with and without kv. -->
+      <figure>
+        <div class="plot placeholder"><p>Forward push plot</p></div>
+      </figure>
+
+      <h3>Remaining issues</h3>
+      <ul>
+        <li><b>Stick-slip:</b> the wheels stick while the robot tips 0.5–1°, then hop. That is static friction and play in the gearboxes, which gains can’t remove. It stays stable and recovers every time.</li>
+        <li><b>Chatter on hard braking:</b> about 10 Hz chatter during a hard brake from reverse. The pitch rate swings between +30 and −60 °/s, and the duty flips between about +0.15 and −0.20 every 40–50 ms. This is the angle loop itself oscillating, mostly the D term, as the wheel torque reverses, and gearbox play makes it worse.</li>
+        <li><b>Range sensor:</b> the time-of-flight sensor could see the edge of its own chassis opening, so obstacle reactions are off by default.</li>
+        <li><b>OLED timers:</b> the eye animations were glitchy at first because their timers were resetting instead of keeping their value.</li>
+      </ul>
+    </section>
+
+    <section id="conclusions">
+      <h2>Conclusions</h2>
+      <p>Our goal was a robot companion that reliably balances on two wheels, responds intuitively to hand gestures, and performs expressive movements through button-controlled interactions. The robot balances, drives and turns from the glove, and has a set of playful behaviors and faces. Obstacle avoidance was the part we didn’t finish, because the range sensor could see its own chassis. Next time we would use gearboxes with less backlash, widen the range sensor opening, and build the 3D printed glove we had planned instead of the rubber-banded breadboard.</p>
+
+      <h3>Standards and safety</h3>
+      <p>ISO 12100 is the international safety standard for machinery design, risk assessment, and risk reduction. It applies to our robot because it could lose balance and fall over, move unexpectedly, or collide with nearby objects. We addressed this with a maximum tilt threshold that disables the motors if the robot falls, a wireless timeout that cancels movement commands if the glove disconnects, and a requirement that the robot be armed and held upright before the motors turn on. UL 2054 covers portable batteries, including protection against overheating, short circuits, and fire hazards. Because the Pico 2 W uses wireless communication, FCC Part 15 regulations on radio frequency emissions also apply.</p>
+      <p>Since the glove is worn on the user’s hand, it uses only low-voltage electronics, and because it is held on with a rubber band it can be removed easily. Users have different hand sizes and may have difficulty performing precise gestures, so the glove has a 15° neutral zone that stops commanded movement, and the finger buttons reduce reliance on wrist movements alone. The robot is intended for indoor educational demonstrations rather than public transportation or medical use, so motor vehicle codes and FDA medical device regulations do not apply.</p>
+      <!-- Complete the discussion of any additional IP and ethical considerations before submission. -->
+
+      <h3>Intellectual property</h3>
+      <p>Third-party code is credited in the references and used under its license: the eye animation (MIT), the PIO quadrature encoder program (BSD-3-Clause), and the VL53L0X initialization based on Pololu’s library.</p>
+    </section>
+
+    <section id="appendices">
+      <h2>Appendices</h2>
+      <h3>Appendix A. Permissions</h3>
+      <p>Course website and video publication decisions are pending.</p>
+      <!-- Replace with the team's two exact permission statements from page 8 of the course handout. -->
+      <h3>Appendix B. Program listings</h3>
+      <p>The robot controller is in <code>robot/balance.c</code>, glove orientation estimation is in <code>glove/gesture.c</code>, and the two boards share packet definitions in <code>common/protocol.h</code>.</p>
+      <!-- Add the final commented listings to code/ and link them here. -->
+      <h3>Appendix C. Schematics</h3>
+      <!-- Add the final drawings to schematics/ and link them here. -->
+      <figure>
+        <div class="photo placeholder"><p>Wiring schematics</p></div>
+      </figure>
+      <h3>Appendix D. Team contributions</h3>
+      <p>Individual contributions are pending.</p>
+    </section>
+
+    <section id="references">
+      <h2>References</h2>
+      <h3>Parts</h3>
+      <ul>
+        <li><a href="https://www.adafruit.com/product/4754">Adafruit BNO085 orientation sensor</a></li>
+        <li><a href="https://www.amazon.com/dp/B0D59Z6QS2">Battery pack</a></li>
+        <li><a href="https://www.amazon.com/dp/B0CM3RHMGP">OLED display</a></li>
+        <li><a href="https://www.amazon.com/dp/B0DGL2P6XC">Time-of-flight range sensor</a></li>
+        <li><a href="https://www.amazon.com/dp/B0FH69RPWH">Motor, wheel, and encoder assembly</a></li>
+      </ul>
+      <h3>Software credits</h3>
+      <ul>
+        <li>The range sensor initialization follows <a href="https://github.com/pololu/vl53l0x-arduino">Pololu’s VL53L0X library</a>, based on ST’s API.</li>
+        <li>The OLED eye animation adapts Intellar’s MIT-licensed <code>oled_eye_display</code>.</li>
+        <li>The quadrature decoder uses Raspberry Pi’s BSD-3-Clause PIO encoder program.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

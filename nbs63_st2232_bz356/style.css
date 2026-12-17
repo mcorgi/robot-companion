@@ -1,0 +1,138 @@
+/* Robot Companion report. */
+:root {
+  --text: #222;
+  --muted: #666;
+  --line: #ddd;
+  --accent: #2bb3dd;
+  --accent-ink: #0a6f92;
+}
+
+body {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+  color: var(--text);
+  background: #fff;
+  font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+header h1 { margin: 1rem 0 0.25rem; font-size: 2.4rem; }
+header p { margin: 0; color: var(--muted); }
+
+h2 {
+  margin-top: 3rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--accent);
+}
+h3 { margin-top: 2rem; }
+
+a { color: var(--accent-ink); }
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 1.5rem;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+
+code { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 0.9em; }
+
+figure { margin: 1.5rem 0; }
+figcaption { margin-top: 0.5rem; color: var(--muted); font-size: 0.9rem; }
+img { max-width: 100%; height: auto; }
+
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+th, td { padding: 0.5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { border-bottom: 2px solid #bbb; }
+td:first-child { white-space: nowrap; }
+
+li { margin-bottom: 0.35rem; }
+
+/* Media still to be added. */
+.placeholder {
+  display: grid;
+  place-items: center;
+  border: 2px dashed #bbb;
+  background: #fafafa;
+  color: var(--muted);
+}
+.video, .photo { aspect-ratio: 16 / 9; }
+.plot { aspect-ratio: 2 / 1; }
+#demo iframe, #demo video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+
+/* OLED screens: dark like the real display. */
+.oled {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  padding: 6%;
+  border-radius: 6px;
+  background: #050608;
+}
+.oled canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 2px rgba(150, 225, 255, 0.5));
+}
+.faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 1.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.faces .oled { margin-bottom: 0.5rem; }
+
+/* Glove angle figure. */
+.explorer-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 2rem; }
+.explorer fieldset { margin: 0; padding: 0.3rem 0.75rem 0.5rem; border: 1px solid var(--line); }
+.explorer legend { padding: 0 0.3rem; font-size: 0.85rem; color: var(--muted); }
+.explorer fieldset label { margin-right: 1rem; }
+.slider { flex: 1 1 15rem; }
+.slider input { display: block; width: 100%; accent-color: var(--accent); }
+.explorer svg { display: block; width: 100%; height: auto; margin-top: 0.75rem; }
+.explorer .zone-dead { fill: rgba(43, 179, 221, 0.1); }
+.explorer .zone-cap { fill: rgba(0, 0, 0, 0.04); }
+.explorer .zone-label, .explorer .tick { fill: var(--muted); font: 12px system-ui, sans-serif; }
+.explorer .grid line, .explorer .tick-labels line { stroke: #e6e6e6; }
+.explorer .tick-labels line.axis { stroke: #999; }
+.explorer .axis-title { fill: var(--muted); font: 13px system-ui, sans-serif; }
+.explorer .curve { fill: none; stroke: var(--accent); stroke-width: 3; }
+.explorer .guide { stroke: var(--accent-ink); stroke-dasharray: 3 4; }
+.explorer .marker { fill: var(--accent-ink); }
+.readout { margin: 0.25rem 0 0; }
+
+/* State machine. */
+.fsm { display: block; width: 100%; height: auto; }
+.fsm .state rect { fill: #fff; stroke: #555; stroke-width: 1.5; }
+.fsm .state-live rect { fill: #eaf7fc; stroke: var(--accent); stroke-width: 2.5; }
+.fsm .state-name { fill: var(--text); font: 600 17px ui-monospace, Consolas, monospace; }
+.fsm .state-note { fill: var(--muted); font: 13px system-ui, sans-serif; }
+.fsm .edge { fill: none; stroke: #555; stroke-width: 1.5; }
+.fsm .arrowhead { fill: #555; }
+.fsm .edge-label { fill: var(--text); font: 14px system-ui, sans-serif; }
+
+/* Architecture diagrams. */
+.arch { display: block; width: 100%; height: auto; }
+.arch .box { fill: #fff; stroke: #555; stroke-width: 1.5; }
+.arch .sensor { fill: #fdf6e3; }
+.arch .output { fill: #eef7ee; }
+.arch .main { fill: #eaf7fc; stroke: var(--accent); stroke-width: 2.5; }
+.arch .ext { fill: #fafafa; stroke-dasharray: 5 4; }
+.arch .shared { fill: #f2f2f2; }
+.arch .group { fill: none; stroke: #bbb; stroke-dasharray: 6 4; }
+.arch .group-label { fill: var(--muted); font: italic 14px system-ui, sans-serif; }
+.arch .box-title { fill: var(--text); font: 600 15px system-ui, sans-serif; }
+.arch .box-note { fill: var(--muted); font: 13px system-ui, sans-serif; }
+.arch .edge { fill: none; stroke: #555; stroke-width: 1.5; }
+.arch .wifi { stroke: var(--accent-ink); stroke-dasharray: 6 4; }
+.arch .gate { stroke-dasharray: 4 3; }
+.arch .edge-label { fill: var(--text); font: 13px system-ui, sans-serif; }
+.arch .wifi-label { fill: var(--accent-ink); font-weight: 600; }
