@@ -198,6 +198,53 @@ li { margin-bottom: 0.35rem; }
 .wiring-table td:first-child { white-space: normal; }
 .wiring-table th, .wiring-table td { overflow-wrap: anywhere; }
 
+/* Appendix B source listings. */
+.program-group {
+  margin: 0.75rem 0 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  min-width: 0;
+}
+.program-group > summary {
+  padding: 0.7rem 0.9rem;
+  color: var(--accent-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.program-file {
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.program-file > summary {
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.program-file > summary:hover { background: #eaf7fc; }
+.program-file pre {
+  margin: 0;
+  padding: 1rem;
+  max-height: 30rem;
+  overflow: auto;
+  background: #f5f7f8;
+  font: 0.82rem/1.5 ui-monospace, Consolas, Menlo, monospace;
+  tab-size: 4;
+}
+.program-file pre code { font: inherit; }
+
+/* Display equations use native MathML and scroll on narrow screens. */
+.equation {
+  margin: 1rem 0;
+  padding: 0.7rem 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.equation math {
+  font-size: 1.05em;
+  min-width: max-content;
+  margin-inline: auto;
+}
+
 /* Log plots (logplots.js). One blue for measured values; the target is dashed gray. */
 .log-figure { --measured: #257de0; --target: #666; }
 .log-figure .plots { display: grid; gap: 0.5rem; }
