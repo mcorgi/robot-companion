@@ -188,7 +188,7 @@ window.robotHardware = (() => {
     const axle = [0, -99, 0];
     // Both gearmotors point outwards, with encoders at their inboard ends.
     model(name.toLowerCase()+"motor", "drivetrain", name+" DC gearmotor", [side*44, axle[1], axle[2]], [side*24, -32, 0],
-      name === "Left" ? "The geared DC motor spins the left wheel to balance and steer the robot. It connects to L298N OUT1 and OUT2." : "The geared DC motor spins the right wheel to balance and steer the robot. It connects to L298N OUT3 and OUT4.",
+      name === "Left" ? "The geared DC motor spins the left wheel to balance and steer the robot. Its red lead connects to L298N OUT1 and its white lead to OUT2." : "The geared DC motor spins the right wheel to balance and steer the robot. Its white lead connects to L298N OUT3 and its red lead to OUT4.",
       ({cylinder, box}) => {
         const p = x => [side*x, axle[1], axle[2]];
         cylinder(p(21), p(58), 12, metal);
@@ -271,8 +271,9 @@ window.robotHardware = (() => {
       for (const side of [-1,1]) {
         const motorTerminal=[side*21,-70,-32];
         // The main body's bottom cable opening is centered at (0, -85, -15).
-        wire([motorTerminal,[side*7,-76,-15],[side*4,-89,-15],[side*39,-96,-15]],red,1);
-        wire([[side*21,-70,-24],[side*4,-76,-18],[side*3,-91,-18],[side*42,-96,-13]],black,1);
+        const white = "#f1f0e9";
+        wire([motorTerminal,[side*7,-76,-15],[side*4,-89,-15],[side*39,-96,-15]],side > 0 ? red : white,1);
+        wire([[side*21,-70,-24],[side*4,-76,-18],[side*3,-91,-18],[side*42,-96,-13]],side > 0 ? white : red,1);
         const pair = side > 0 ? [4,5] : [11,12];
         pair.forEach((p,i) => wire([pin(p),[side*(5+i*2),-9,-63],[side*(5+i*2),-31,-60],
           [side*(3+i),-77,-16+i*3],[side*(3+i),-90,-16+i*3],[side*16,-88,-2+i*2]],i?signalGreen:yellow,0.65));

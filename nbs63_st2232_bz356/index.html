@@ -16,10 +16,12 @@
 <body>
   <header class="title-block">
     <div class="oled title-eyes"><canvas data-face="awake" aria-hidden="true"></canvas></div>
-    <div>
+    <div class="title-copy">
       <h1>Robot Companion</h1>
-      <p>ECE 4760/5730 Final Project<br>Nathaniel Su (nbs63), Sandra Tang (st2232), Benson Zhuo (bz356)</p>
+      <p class="robot-name"><strong>Brunter Vand the Robot</strong></p>
+      <p>ECE 4760/5730 Final Project<br><span class="title-author">Nathaniel Su (nbs63),</span> <span class="title-author">Sandra Tang (st2232),</span> <span class="title-author">Benson Zhuo (bz356)</span></p>
     </div>
+    <img class="title-mascot" src="images/brunter_vand_logo.png" width="1254" height="1254" alt="Cute illustration of Brunter Vand with a lime-green body, glowing blue eyes, lightning-bolt ears and two wheels">
   </header>
 
   <nav aria-label="Report sections">
@@ -254,6 +256,7 @@
         <li><b>Over-the-air updates instead of a cable.</b> The robot’s electronics are closed inside the printed case. Rather than opening it for every firmware change, we flashed updates over Wi-Fi through the glove. This took a lot of extra software, because the robot has to stage the new image in flash and check it before replacing the running program.</li>
         <li><b>A software switch for a hardware mistake.</b> The range sensor’s opening was printed too small, so the sensor saw the case. With no time to reprint, we turned obstacle reactions off by default in software and kept a console command to turn them back on.</li>
       </ul>
+      <p>Our design builds on established self-balancing and gesture-control concepts. Related patents, borrowed-code licenses, and trademarks are discussed under <a href="#intellectual-property">Intellectual property</a>.</p>
     </section>
 
     <section id="hardware">
@@ -674,11 +677,12 @@
       <p>Before balancing, we tested the motors on the bench (Dec 7).</p>
       <ul>
         <li><b>Duty sweep:</b> speed vs. duty was linear (R² = 0.999), with a deadband of about 0.16 duty. This became the friction offset.</li>
-        <li><b>Counts per wheel turn:</b> 684, measured by hand. That means about 15.5:1 gearing, not the 9.6:1 on the listing.</li>
-        <li><b>Single-motor position hold (PD):</b> moves settled in 290–300 ms within ±1° with no overshoot, which we judged fast enough to balance.</li>
-        <li><b>Torque:</b> at the 0.85 duty cap there is about 1.5–2.5× margin to recover from a 10–15° lean (0.55 was marginal).</li>
+        <li><b>Counts per wheel turn:</b> Two careful 10-turn tests measured 6,790 and 6,840 counts (679 and 684 counts per revolution). We used 684 counts per revolution, corresponding to approximately 15.5:1 gearing.</li>
+        <li><b>Single-motor position hold (PD):</b> after restarting the bench supply, moves between 90° and 270° settled in 290–300 ms within ±1.1° with no overshoot, which we judged fast enough to balance.</li>
+        <li><b>Torque estimate:</b> for a 1 kg robot with 65 mm wheels, we estimated 0.29–0.43 kg·cm per wheel to recover from a 10–15° lean. At the 0.85 duty cap, the estimated margin was about 1.5–2.5× (0.55 was marginal).</li>
         <li>Early stalls turned out to be the bench supply not outputting. In the first balance code, the left motor and encoder signs were flipped because of the mirrored mount.</li>
       </ul>
+      <p><a href="data/bench_measurements.csv" download>Download the bench measurements and test summaries (CSV).</a> The original duty-sweep and shaft-position serial traces were unavailable in the retained records. The CSV includes the documented measurements, reported ranges, and torque estimates from our project log.</p>
 
       <h3>Tuning</h3>
       <p>To tune, we built tools to change gains live over the console (for example <code>akp 0.06</code>), log a 50 Hz CSV (ms, state, pitch, rate, target, velocity, duty), and keep a flash journal where <code>save &lt;note&gt;</code> keeps a trial and <code>reject &lt;note&gt;</code> restores the previous gains. With the Wi-Fi console bridge, tuning happened untethered.</p>
@@ -724,6 +728,13 @@
         <figcaption>Figure 12. A forward push (dotted line at 0 s) before and after <code>kv</code>. Negative tilt is leaning back, which brakes a forward roll. Without kv (with <code>lean 9</code> at the time), the target was stuck at −9.9° but the tilt stayed 4.5–6.7° short, and the speed took 1.7 s to fall below 1,000 counts/s. With <code>kv 0.0002</code>, the tilt came within about 1° of its target in 0.2 s, and the speed fell below 1,000 counts/s in 1.1 s. Data: <a href="data/push-before-kv.csv">without kv</a>, <a href="data/push-with-kv.csv">with kv</a> (CSV).</figcaption>
       </figure>
 
+      <h3>Additional measurement data</h3>
+      <p>The complete retained console captures provide more context for the plots above. We recovered 29 tuning and motion-test captures containing 10,327 complete telemetry rows, including the five plotted excerpts. They cover changes to trim, angle and speed gains, velocity feedforward, bow and return-home tests, higher-speed driving, battery-voltage changes, and jitter tests. The files retain the recorded timestamps and sample order, including gaps and uptime resets between logging intervals.</p>
+      <ul>
+        <li><a href="data/telemetry_captures.zip" download>Download all recovered telemetry captures (ZIP).</a></li>
+        <li><a href="data/capture_index.csv" download>Download the capture index with timestamps, trial descriptions, and row counts (CSV).</a></li>
+      </ul>
+
       <h3>Things we tried that didn’t work</h3>
       <ul>
         <li><b>BNO085 over I2C.</b> We first wired the BNO085 over I2C, where reading a report meant reading the packet header and then re-reading the whole packet, which took over 1 ms. Switching to SPI made each packet one transfer and cut a report to under 0.1 ms.</li>
@@ -743,6 +754,10 @@
         <li><b>Range sensor:</b> the time-of-flight sensor could see the edge of its own chassis opening, so obstacle reactions are off by default.</li>
         <li><b>OLED timers:</b> the eye animations were glitchy at first because their timers were resetting instead of keeping their value.</li>
       </ul>
+      <h3>Usability</h3>
+      <p>During our team's testing, we found that the controls worked best when the robot's behavior followed simple hand movements. The earlier version mapped wrist yaw to the robot's turn angle, as shown in Figure 3. The final version uses roll to command a continuous left or right turn. Returning the hand to level stops commanding the turn, so the user can steer without repeatedly twisting their wrist. The 15° neutral zone and smooth acceleration ramp made the robot easier to control when the hand was slightly unsteady.</p>
+      <p>The glove's buttons let users arm or disarm the robot, pause gesture control, switch modes, and trigger preset behaviors without having to perform additional gestures. The glove's connection LED and the animated OLED eyes provide immediate visual feedback about the wireless link and the robot's current state. These features help a new user understand when the robot is ready to move.</p>
+      <p>Our testing also exposed several usability limitations: frequent wireless interruptions before fixing antenna placement, rocking during early glove-driving trials, and the bulk of the breadboard and its USB cable. The final interface still requires holding the hand steady during startup calibration and learning the eight button assignments. A fitted glove and clearer button labels would make it easier for people with different hand sizes to use. Our usability observations come from informal team testing and demonstrations. Separate feedback or measurements from users outside the team were not recorded in our project notes.</p>
     </section>
 
     <section id="conclusions">
@@ -750,11 +765,17 @@
       <p>Our goal was a robot companion that reliably balances on two wheels, responds intuitively to hand gestures, and performs expressive movements through button-controlled interactions. The robot balances, drives and turns from the glove, and has a set of playful behaviors and faces. Obstacle avoidance was the part we didn’t finish, because the range sensor could see its own chassis. Next time we would use gearboxes with less backlash, widen the range sensor opening, and build the 3D printed glove we had planned instead of the rubber-banded breadboard.</p>
 
       <h3>Standards and safety</h3>
-      <p>ISO 12100 is the international safety standard for machinery design, risk assessment, and risk reduction. It applies to our robot because it could lose balance and fall over, move unexpectedly, or collide with nearby objects. We addressed this with a maximum tilt threshold that disables the motors if the robot falls, a wireless timeout that cancels movement commands if the glove disconnects, and a requirement that the robot be armed and held upright before the motors turn on. UL 2054 covers portable batteries, including protection against overheating, short circuits, and fire hazards. Because the Pico W uses wireless communication, FCC Part 15 regulations on radio frequency emissions also apply.</p>
-      <p>Since the glove is worn on the user’s hand, it uses only low-voltage electronics, and because it is held on with a rubber band it can be removed easily. Users have different hand sizes and may have difficulty performing precise gestures, so the glove has a 15° neutral zone that stops commanded movement, and the finger buttons reduce reliance on wrist movements alone. The robot is intended for indoor educational demonstrations rather than public transportation or medical use, so motor vehicle codes and FDA medical device regulations do not apply.</p>
+      <p>Several safety standards and regulations informed our design decisions for the moving robot, its battery, and the wireless glove.</p>
+      <h4>ISO 12100 (machinery risk assessment and reduction)</h4>
+      <p>Our main mechanical risks were falling, unexpected motion, and collisions. We addressed these in the firmware with an explicit arm request, a two-second upright hold before enabling the motors, and a disarm button. During balancing, pitch or roll beyond 32°, stale IMU readings, or a control-loop fault cause motor drive to be disabled. Gesture commands are ignored after 300 ms without a fresh glove packet. The robot remains armed to maintain balance, and autonomous behavior depends on its selected mode. We also limited motor duty to 85% and smoothed acceleration to reduce abrupt movement. The printed enclosure houses the electronics, and the low-voltage glove can be removed easily. Obstacle avoidance remains disabled because of the chassis opening problem, leaving collision avoidance to the operator during demonstrations. These measures follow the hazard-identification and risk-reduction approach of <a href="https://www.iso.org/standard/12100">ISO 12100:2010</a>.</p>
+      <h4>UL 2054 (battery safety)</h4>
+      <p>Our robot uses an 11.1 V, 2200 mAh lithium-polymer battery, so battery shorts, overheating, and damage are relevant safety considerations. We mounted the pack inside the upper compartment of the chassis, separated from the motor driver and buck converter on the lower floor. The pack has a detachable connector, the buck converter provides a separate 3.3 V supply for the sensors, and the motor driver's regulator supplies the Pico. A 470 µF capacitor across the motor supply reduced voltage transients observed when starting the motors. These are battery and power-system design measures. We did not perform the battery abuse, thermal, or short-circuit testing needed to establish compliance with <a href="https://www.ul.com/services/battery-safety-testing">UL 2054</a>.</p>
+      <h4>FCC Part 15 (wireless communication)</h4>
+      <p>We used the Pico W's integrated 2.4 GHz radio and its original PCB antenna on both devices. The robot and glove communicate directly over Wi-Fi channel 11 using the Pico SDK's wireless driver. We improved antenna placement by extending the glove Pico W beyond the breadboard and keeping the antenna area clear, following the manufacturer's integration guidance. The Pico W has an FCC equipment authorization (FCC ID 2ABCB-PICOW) with a 20 cm RF exposure separation condition. Our prototype places the glove radio on the hand, closer than this separation, so compliance for the complete wearable system would require additional RF exposure evaluation. We did not perform emissions or RF exposure testing of the assembled prototype. See <a href="https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15">47 CFR Part 15</a> and the <a href="https://pip-assets.raspberrypi.com/categories/688-approvals/documents/RP-003539-CF-1-FCC.pdf">Pico W FCC equipment authorization</a>.</p>
+      <p>Our usability and safety measures were evaluated in the context of an indoor educational prototype. The design was developed with these standards in mind, with formal compliance testing beyond the scope of our project.</p>
       <!-- Complete the discussion of any additional IP and ethical considerations before submission. -->
 
-      <h3>Intellectual property</h3>
+      <h3 id="intellectual-property">Intellectual property</h3>
       <p><b>Reused code.</b> We reused three pieces of other people’s code, each under an open-source license that allows it, with the copyright notices kept in our repository:</p>
       <ul>
         <li><b>OLED eye animation.</b> The robot’s eyes are adapted from Intellar’s <code>oled_eye_display</code> (MIT License, copyright 2024 Intellar). We changed the expressions and added our own faces and triggers, but the eye drawing comes from their code. The animated eyes on this website are a JavaScript port of the same code.</li>
@@ -764,6 +785,10 @@
       <p><b>Libraries and documentation.</b> The firmware is built on the Raspberry Pi Pico SDK, which includes the CYW43 Wi-Fi driver and the lwIP network stack, used as distributed under their licenses. We wrote the BNO085 driver ourselves from CEVA’s published SH-2 and SHTP reference manuals and the BNO08X datasheet, without reusing any driver code.</p>
       <p><b>Designs.</b> We designed the chassis and all of the 3D printed parts ourselves. We didn’t reuse anyone else’s mechanical design.</p>
       <p><b>Public domain code.</b> We didn’t use any public domain code. Everything not listed above was written by our team, with the help described in the next section.</p>
+      <p><b>Related patents and prior art.</b> Self-balancing robots and motion-based remote controls are established research and engineering concepts. For example, <a href="https://patents.google.com/patent/CN202847850U/en">CN202847850U (Self-balancing robot, 2013)</a> describes balancing with independent wheel motors, motion sensors, encoders, and a display. The published U.S. patent application <a href="https://patents.google.com/patent/US20170329403A1/en">US20170329403A1 (Hand gesture recognition system for controlling electronically controlled devices, 2017)</a> describes remote control using wrist roll and pitch. Both are relevant to our general design. Our own implementation combines these established concepts with the gesture-controlled companion behaviors, animated eyes, and custom enclosure.</p>
+      <p><b>Trademarks.</b> Product names such as Raspberry Pi Pico W and Adafruit are used to identify the components in our project. Our robot has its own name, Brunter Vand. We recognize that the component manufacturers retain rights to their respective brands. See <a href="https://www.raspberrypi.com/trademark-rules/">Raspberry Pi's trademark guidelines</a>.</p>
+      <p><b>Reverse engineering and nondisclosure agreements.</b> We developed the robot's mechanical and software design independently using publicly available component documentation and the credited open-source code. Our motor testing, including measuring the actual gearbox ratio, characterized the purchased hardware for use in our controller. The project relied on commercially available parts and public technical resources, with no confidential samples or documentation required.</p>
+      <p><b>Potential patent opportunities.</b> Our integration of the glove interface, balance controller, and expressive behaviors is specific to this project. The published prior art already covers the broad concepts of balancing and gesture control, so we have not identified a specific patentable invention. A genuinely new control technique or hardware mechanism would require further investigation of novelty and nonobviousness. We have not conducted a formal patentability or freedom-to-operate analysis. See the <a href="https://www.uspto.gov/patents/basics">USPTO patent basics</a>.</p>
 
       <h3>Use of AI</h3>
       <p>We used Claude Code to review driver gaps, implement portions of the glove firmware and wireless protocol, and help interpret tuning logs. Our project log records the prompts and resulting changes. We used motor tests and telemetry from the physical robot to decide which gains to keep. Codex helped draft this website from our project notes and firmware, and Claude Code built its interactive figures.</p>
@@ -773,7 +798,7 @@
       <h2>Appendices</h2>
       <h3>Appendix A. Permissions</h3>
       <p>The group approves this report for inclusion on the course website.</p>
-      <p>The group approves the video for inclusion on the course YouTube channel.</p>
+      <p>The group approves the video for inclusion on the course youtube channel.</p>
       <h3>Appendix B. Program listings</h3>
       <p>Expand each board and select a filename to read the commented source. The shared headers and build files are listed with the glove firmware and apply to both boards.</p>
       <p><a href="code/firmware.zip" download>Download the complete firmware source archive</a> (includes both boards, shared headers, CMake configuration, flashing scripts, and third-party license notices). The published Wi-Fi password is a placeholder. Set the same password for both boards before building.</p>
@@ -6414,8 +6439,8 @@ DAMAGE.
           <tr><th scope="row">Right encoder</th><td>GP8 (11), GP9 (12)</td><td>A (yellow), B (green)</td></tr>
           <tr><th scope="row">OLED (SPI1)</th><td>GP10 (14), GP11 (15), GP12 (16), GP13 (17), GP14 (19)</td><td>CLK, DIN, RST, CS, DC</td></tr>
           <tr><th scope="row">L298N motor driver</th><td>GP16 (21), GP17 (22), GP18 (24), GP19 (25)</td><td>IN1, IN2, IN3, IN4</td></tr>
-          <tr><th scope="row">Left motor</th><td>L298N OUT1, OUT2</td><td>Motor leads (red to OUT1)</td></tr>
-          <tr><th scope="row">Right motor</th><td>L298N OUT3, OUT4</td><td>Motor leads (red to OUT3)</td></tr>
+          <tr><th scope="row">Left motor</th><td>L298N OUT1, OUT2</td><td>Red to OUT1, white to OUT2</td></tr>
+          <tr><th scope="row">Right motor</th><td>L298N OUT3, OUT4</td><td>White to OUT3, red to OUT4</td></tr>
         </tbody>
       </table>
       <h4>Robot power connections</h4>
@@ -6460,18 +6485,41 @@ DAMAGE.
       <h3>Parts</h3>
       <ul>
         <li><a href="https://www.adafruit.com/product/4754">Adafruit BNO085 orientation sensor</a></li>
-        <li><a href="https://www.amazon.com/dp/B0D59Z6QS2">Battery pack</a></li>
-        <li><a href="https://www.amazon.com/dp/B0CM3RHMGP">OLED display</a></li>
+        <li><a href="https://www.amazon.com/dp/B0D59Z6QS2">Battery pack</a> (<a href="https://tiendamia.com.uy/p/amz/b0d59z6qs2/zeee-3s-2200mah-shorty-pack-lipo-bateria-11-1v-50c-bateria">Zeee 3S 2200 mAh battery specifications</a>).</li>
+        <li><a href="https://www.amazon.com/dp/B0CM3RHMGP">OLED display</a> (<a href="https://www.waveshare.com/2.42inch-oled-module.htm">Waveshare module information and dimensions</a>).</li>
         <li><a href="https://www.amazon.com/dp/B0DGL2P6XC">Time-of-flight range sensor</a></li>
         <li><a href="https://www.amazon.com/dp/B0FH69RPWH">Motor, wheel, and encoder assembly</a></li>
+      </ul>
+      <h3>Datasheets and technical reference manuals</h3>
+      <ul>
+        <li>Raspberry Pi. <a href="https://pip-assets.raspberrypi.com/categories/686-raspberry-pi-pico-w/documents/RP-008312-DS-3-pico-w-datasheet.pdf">Pico W datasheet</a> (including the antenna keep-out area; also available from the <a href="https://pip.raspberrypi.com/categories/686-raspberry-pi-pico-w">Pico W documentation portal</a>), <a href="https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf">RP2040 datasheet</a>, and <a href="https://datasheets.raspberrypi.com/pico/raspberry-pi-pico-c-sdk.pdf">Pico C/C++ SDK reference</a>.</li>
+        <li>CEVA/Hillcrest Laboratories. <a href="https://docs.sparkfun.com/SparkFun_VR_IMU_Breakout_BNO086_QWIIC/assets/component_documentation/BNO080_085-Datasheet_v1.16.pdf">BNO08X datasheet</a>, <a href="https://cdn.sparkfun.com/assets/4/d/9/3/8/SH-2-Reference-Manual-v1.2.pdf">SH-2 Reference Manual</a>, and <a href="https://docs.sparkfun.com/SparkFun_VR_IMU_Breakout_BNO086_QWIIC/assets/component_documentation/Sensor-Hub-Transport-Protocol.pdf">Sensor Hub Transport Protocol specification</a> (used to develop the BNO085 driver).</li>
+        <li>Adafruit. <a href="https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085/pinouts">BNO085 breakout pinout and SPI configuration</a>.</li>
+        <li>InvenSense. <a href="https://cdn.sparkfun.com/assets/a/4/6/8/e/MPU_6050.pdf">MPU-6000/MPU-6050 Product Specification</a> and <a href="https://dl.btc.pl/kamami_wa/hk_22322_9.pdf">Register Map and Descriptions, Rev. 4.2</a> (glove IMU configuration).</li>
+        <li>STMicroelectronics. <a href="https://www.st.com/resource/datasheet/vl53l0x.pdf">VL53L0X datasheet</a> and <a href="https://www.st.com/resource/en/user_manual/um2039-world-smallest-timeofflight-ranging-and-gesture-detection-sensor-application-programming-interface-stmicroelectronics.pdf">VL53L0X API User Manual (UM2039)</a>.</li>
+        <li>Solomon Systech. <a href="https://files.waveshare.com/wiki/2.42inch-OLED-Module/SSD1309Datasheet.pdf">SSD1309 display controller datasheet</a> and <a href="https://www.waveshare.com/wiki/2.42inch_OLED_Module">Waveshare 2.42-inch OLED module documentation</a>.</li>
+        <li>STMicroelectronics. <a href="https://www.st.com/resource/en/datasheet/l298.pdf">L298 dual full-bridge driver datasheet</a>; Handson Technology, <a href="https://www.handsontec.com/dataspecs/L298N%20Motor%20Driver.pdf">L298N motor driver module user guide</a>.</li>
+        <li>Texas Instruments. <a href="https://www.ti.com/lit/ds/symlink/lm2596.pdf">LM2596 buck regulator datasheet</a>.</li>
       </ul>
       <h3>Software credits</h3>
       <ul>
         <li>The range sensor initialization follows <a href="https://github.com/pololu/vl53l0x-arduino">Pololu’s VL53L0X library</a>, based on ST’s API.</li>
-        <li>The OLED eye animation adapts Intellar’s MIT-licensed <code>oled_eye_display</code>.</li>
-        <li>The quadrature decoder uses Raspberry Pi’s BSD-3-Clause PIO encoder program.</li>
-        <li>We wrote the BNO085 driver ourselves from CEVA’s SH-2 and SHTP reference manuals and the BNO08X datasheet.</li>
-        <li>Both boards are built on the Raspberry Pi Pico SDK, including its CYW43 Wi-Fi driver and the lwIP network stack.</li>
+        <li>The OLED eye animation adapts Intellar’s MIT-licensed <a href="https://github.com/intellar/oled_eye_display"><code>oled_eye_display</code></a>.</li>
+        <li>The quadrature decoder uses Raspberry Pi’s BSD-3-Clause <a href="https://github.com/raspberrypi/pico-examples/blob/master/pio/quadrature_encoder/quadrature_encoder.pio">PIO quadrature encoder program</a>.</li>
+        <li>We wrote the BNO085 driver ourselves from the CEVA/Hillcrest manuals and datasheet listed above.</li>
+        <li>Both boards are built on the <a href="https://github.com/raspberrypi/pico-sdk">Raspberry Pi Pico SDK</a>, including the <a href="https://github.com/georgerobotics/cyw43-driver">CYW43 Wi-Fi driver</a> and <a href="https://github.com/lwip-tcpip/lwip">lwIP network stack</a>.</li>
+      </ul>
+      <h3>Background reading</h3>
+      <ul>
+        <li>Karl J. Åström and Richard M. Murray. <a href="https://www.cds.caltech.edu/~murray/amwiki/PID_Control.html">Feedback Systems, Chapter 10: PID Control</a> (feedback control, PID tuning, and integrator windup).</li>
+        <li>Greg Welch and Garry Bishop. <a href="https://www.cs.utexas.edu/~pstone/Courses/393Rfall15/readings/Welch%2BBishop-TR-95.pdf">An Introduction to the Kalman Filter</a> (discrete-time state estimation).</li>
+        <li>Mark Pedley. <a href="https://www.nxp.com/docs/en/application-note/AN3461.pdf">Tilt Sensing Using a Three-Axis Accelerometer, AN3461</a> (pitch and roll estimation).</li>
+      </ul>
+      <h3>Standards and regulatory references</h3>
+      <ul>
+        <li><a href="https://www.iso.org/standard/12100">ISO 12100:2010</a> (machinery safety and risk reduction).</li>
+        <li><a href="https://www.ul.com/services/battery-safety-testing">UL Solutions battery safety testing and UL 2054</a>.</li>
+        <li><a href="https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15">47 CFR Part 15</a> and <a href="https://pip-assets.raspberrypi.com/categories/688-approvals/documents/RP-003539-CF-1-FCC.pdf">Raspberry Pi Pico W FCC equipment authorization</a>.</li>
       </ul>
     </section>
   </main>
