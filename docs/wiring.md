@@ -33,7 +33,8 @@ Pin = Pico header pin (pin 1 next to USB). Also in [robot/config.h](../robot/con
 
 - **Battery +:** L298N +12V, buck input
 - **Buck 3.3 V:** BNO085 VIN and P1, VL53L0X VIN, OLED VCC, encoder blue wires
-- **Motors:** left OUT1/OUT2, right OUT3/OUT4 (red to the odd output)
+- **Motors:** left red OUT1, white OUT2; right white OUT3, red OUT4 (mounted mirrored)
+- **Encoder cable** (connector order): red motor +, black encoder GND, yellow A, green B, blue encoder 3.3 V, white motor −
 
 Rules:
 
