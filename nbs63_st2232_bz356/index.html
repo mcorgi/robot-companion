@@ -49,7 +49,7 @@
       <p>We named the robot Brunter Vand, a combination of our two professors’ names: Van Hunter Adams and Bruce Land.</p>
       <p>Our rationale was twofold. We wanted to create a project that encourages human interaction with lively expression and playful feedback, while also integrating embedded control systems through cascaded angle, speed, and wheel position control loops. This let us tackle interesting technical challenges while building something with a human-centered purpose.</p>
       <figure>
-        <img src="images/robot-floor.jpg" alt="The lime green 3D printed robot balancing on two wheels on a lab floor, with two eyes on its OLED screen" width="1206" height="635">
+        <img src="images/robot_floor.jpg" alt="The lime green 3D printed robot balancing on two wheels on a lab floor, with two eyes on its OLED screen" width="1206" height="635">
         <figcaption>Figure 1. The robot balancing on the lab floor.</figcaption>
       </figure>
     </section>
@@ -362,7 +362,7 @@
 
       <h3>Glove</h3>
       <figure class="float-right">
-        <video class="clip" src="images/glove-drive.mp4" poster="images/glove-drive.jpg" width="400" height="710" autoplay muted loop playsinline aria-label="A hand holding the breadboard glove controls the robot on the floor"></video>
+        <video class="clip" src="images/glove_drive.mp4" poster="images/glove_drive.jpg" width="400" height="710" autoplay muted loop playsinline aria-label="A hand holding the breadboard glove controls the robot on the floor"></video>
         <figcaption>Figure 3. Driving the robot with the breadboard “glove.” Note: This video shows an earlier version. The final version uses hand roll to steer left and right instead of yaw.</figcaption>
       </figure>
       <p>We planned a 3D printed glove, but we didn’t have enough time to make a real one. Instead, our “glove” is the Pico W and a breadboard with the MPU6050 IMU and eight push buttons, held to the back of the hand with a rubber band.</p>
@@ -646,8 +646,8 @@
       </figure>
       <figure>
         <div class="photo-pair">
-          <img style="--ratio: 0.593" src="images/robot-awake.jpg" alt="Front of the robot with both eyes fully open on the OLED" width="593" height="1000">
-          <img style="--ratio: 0.75" src="images/robot-asleep.jpg" alt="Front of the robot with closed, sleeping eyes and a small z on the OLED" width="750" height="1000">
+          <img style="--ratio: 0.593" src="images/robot_awake.jpg" alt="Front of the robot with both eyes fully open on the OLED" width="593" height="1000">
+          <img style="--ratio: 0.75" src="images/robot_asleep.jpg" alt="Front of the robot with closed, sleeping eyes and a small z on the OLED" width="750" height="1000">
         </div>
         <figcaption>Figure 9. The eyes on the real screen: awake while driving (left) and asleep (right).</figcaption>
       </figure>
@@ -705,12 +705,12 @@
 
       <figure id="skp-plot" class="log-figure">
         <div class="plots"></div>
-        <figcaption>Figure 10. Wheel speed for the first 3 s after each <code>skp</code> change, from our Dec 8 logs. At 0.008 and 0.010 the robot stays within about ±190 counts/s. At 0.012 it swings about ±300 counts/s, roughly 3.4 times a second. Hover over a plot, or focus it and use the arrow keys, to read values. Data: <a href="data/skp-0.008.csv">0.008</a>, <a href="data/skp-0.010.csv">0.010</a>, <a href="data/skp-0.012.csv">0.012</a> (CSV).</figcaption>
+        <figcaption>Figure 10. Wheel speed for the first 3 s after each <code>skp</code> change, from our Dec 8 logs. At 0.008 and 0.010 the robot stays within about ±190 counts/s. At 0.012 it swings about ±300 counts/s, roughly 3.4 times a second. Hover over a plot, or focus it and use the arrow keys, to read values. Data: <a href="data/skp_0_008.csv">0.008</a>, <a href="data/skp_0_010.csv">0.010</a>, <a href="data/skp_0_012.csv">0.012</a> (CSV).</figcaption>
       </figure>
 
       <h3>Forward push runaway</h3>
       <figure class="float-right">
-        <video class="clip" src="images/push-runaway.mp4" poster="images/push-runaway.jpg" width="400" height="710" autoplay muted loop playsinline aria-label="After a push, the robot keeps rolling forward across the floor"></video>
+        <video class="clip" src="images/push_runaway.mp4" poster="images/push_runaway.jpg" width="400" height="710" autoplay muted loop playsinline aria-label="After a push, the robot keeps rolling forward across the floor"></video>
         <figcaption>Figure 11. A push during tuning: the robot keeps rolling forward instead of catching itself (2× speed).</figcaption>
       </figure>
       <p>When pushed backward the robot caught itself, but when pushed forward it ran away. Our first guess was the lean limit, but <code>lean 9</code> didn’t fix it. The log showed the target pinned at −9.9° while the tilt stayed 5–6° short at only 0.3–0.4 duty, and the speed reached 2,000 counts/s.</p>
@@ -725,7 +725,7 @@
 
       <figure id="push-plot" class="log-figure clear">
         <div class="plots two-up"></div>
-        <figcaption>Figure 12. A forward push (dotted line at 0 s) before and after <code>kv</code>. Negative tilt is leaning back, which brakes a forward roll. Without kv (with <code>lean 9</code> at the time), the target was stuck at −9.9° but the tilt stayed 4.5–6.7° short, and the speed took 1.7 s to fall below 1,000 counts/s. With <code>kv 0.0002</code>, the tilt came within about 1° of its target in 0.2 s, and the speed fell below 1,000 counts/s in 1.1 s. Data: <a href="data/push-before-kv.csv">without kv</a>, <a href="data/push-with-kv.csv">with kv</a> (CSV).</figcaption>
+        <figcaption>Figure 12. A forward push (dotted line at 0 s) before and after <code>kv</code>. Negative tilt is leaning back, which brakes a forward roll. Without kv (with <code>lean 9</code> at the time), the target was stuck at −9.9° but the tilt stayed 4.5–6.7° short, and the speed took 1.7 s to fall below 1,000 counts/s. With <code>kv 0.0002</code>, the tilt came within about 1° of its target in 0.2 s, and the speed fell below 1,000 counts/s in 1.1 s. Data: <a href="data/push_before_kv.csv">without kv</a>, <a href="data/push_with_kv.csv">with kv</a> (CSV).</figcaption>
       </figure>
 
       <h3>Additional measurement data</h3>
@@ -6421,11 +6421,11 @@ DAMAGE.
       <h3 id="wiring">Appendix C. Wiring</h3>
       <p>These connections are taken from the project's wiring documentation. Header pin numbers refer to the physical Pico pins, while GP numbers refer to GPIOs. The photograph above shows how the electronics are packaged inside the robot.</p>
       <figure>
-        <a href="schematics/robot-schematic.png"><img src="schematics/robot-schematic.png" width="2880" height="1830" loading="lazy" alt="Robot schematic: the Pico W connects to the VL53L0X over I2C0, the BNO085 over SPI0 with INT, RST, and WAKE lines, the OLED over SPI1, both motor encoders, and the L298N inputs IN1 to IN4. The 3S LiPo feeds the L298N +12V input, the LM2596 buck module set to 3.3 V, and a 470 µF capacitor. The L298N's +5V output powers the Pico's VSYS."></a>
+        <a href="schematics/robot_schematic.png"><img src="schematics/robot_schematic.png" width="2880" height="1830" loading="lazy" alt="Robot schematic: the Pico W connects to the VL53L0X over I2C0, the BNO085 over SPI0 with INT, RST, and WAKE lines, the OLED over SPI1, both motor encoders, and the L298N inputs IN1 to IN4. The 3S LiPo feeds the L298N +12V input, the LM2596 buck module set to 3.3 V, and a 470 µF capacitor. The L298N's +5V output powers the Pico's VSYS."></a>
         <figcaption>Figure 13. Robot schematic: Pico W, sensors, motor driver, and power. Click to open full size.</figcaption>
       </figure>
       <figure>
-        <a href="schematics/glove-schematic.png"><img src="schematics/glove-schematic.png" width="1920" height="1780" loading="lazy" alt="Glove schematic: the Pico W connects to the MPU6050 over I2C0 on GP4 and GP5 with INT on GP6, and to eight push buttons that each short a GPIO to ground."></a>
+        <a href="schematics/glove_schematic.png"><img src="schematics/glove_schematic.png" width="1920" height="1780" loading="lazy" alt="Glove schematic: the Pico W connects to the MPU6050 over I2C0 on GP4 and GP5 with INT on GP6, and to eight push buttons that each short a GPIO to ground."></a>
         <figcaption>Figure 14. Glove schematic: Pico W, MPU6050, and buttons. Click to open full size.</figcaption>
       </figure>
       <h4>Robot signal connections</h4>
