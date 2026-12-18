@@ -107,3 +107,46 @@ function startGloveChart() {
 window.addEventListener("DOMContentLoaded", () => {
   startGloveChart();
 });
+
+// YouTube refuses to play embeds on pages opened from disk (file://), because
+// no page address is sent (error 153). There, show the thumbnail as a link
+// instead. On the hosted site the player loads normally.
+window.addEventListener("DOMContentLoaded", () => {
+  const player = document.getElementById("demo-video");
+  if (!player || location.protocol !== "file:") return;
+  const id = new URL(player.src).pathname.split("/").pop();
+  const link = document.createElement("a");
+  link.className = "video-fallback";
+  link.href = `https://www.youtube.com/watch?v=${id}`;
+  const img = document.createElement("img");
+  img.src = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+  img.alt = "Demonstration video thumbnail. Opens on YouTube.";
+  const play = document.createElement("span");
+  play.textContent = "▶ Watch on YouTube";
+  link.append(img, play);
+  player.replaceWith(link);
+});
+
+// Highlight the nav link for the section being read.
+window.addEventListener("DOMContentLoaded", () => {
+  const links = [...document.querySelectorAll("nav a[href^='#']")];
+  const sections = links.map((a) => document.querySelector(a.getAttribute("href")));
+  let ticking = false;
+  function update() {
+    ticking = false;
+    const line = window.innerHeight * 0.3;
+    let current = 0;
+    sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top <= line) current = i; });
+    // At the very bottom, the last section is the one being read.
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = sections.length - 1;
+    links.forEach((a, i) => {
+      a.classList.toggle("current", i === current);
+      if (i === current) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("scroll", () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  window.addEventListener("resize", update);
+  update();
+});

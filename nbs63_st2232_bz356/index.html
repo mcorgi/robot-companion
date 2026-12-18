@@ -7,18 +7,28 @@
   <link rel="stylesheet" href="style.css">
   <script src="eyes.js" defer></script>
   <script src="figures.js" defer></script>
+  <script src="data/logs.js" defer></script>
+  <script src="logplots.js" defer></script>
+  <script src="cad/meshes.js" defer></script>
+  <script src="cad/hardware.js" defer></script>
+  <script src="cad_viewer.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>Robot Companion</h1>
-    <p>ECE 4760/5730 Final Project<br>Nathaniel Su (nbs63), Sandra Tang (st2232), Benson Zhuo (bz356)</p>
+  <header class="title-block">
+    <div class="oled title-eyes"><canvas data-face="awake" aria-hidden="true"></canvas></div>
+    <div>
+      <h1>Robot Companion</h1>
+      <p>ECE 4760/5730 Final Project<br>Nathaniel Su (nbs63), Sandra Tang (st2232), Benson Zhuo (bz356)</p>
+    </div>
   </header>
 
   <nav aria-label="Report sections">
+    <a href="#objective">Objective</a>
     <a href="#introduction">Introduction</a>
     <a href="#demo">Demo</a>
     <a href="#design">High-level design</a>
-    <a href="#implementation">Program and hardware</a>
+    <a href="#hardware">Hardware design</a>
+    <a href="#software">Software design</a>
     <a href="#results">Results</a>
     <a href="#conclusions">Conclusions</a>
     <a href="#appendices">Appendices</a>
@@ -26,26 +36,31 @@
   </nav>
 
   <main>
+    <section id="objective">
+      <h2>Objective</h2>
+      <p>We built a self-balancing two-wheeled robot companion that the user drives by tilting a Wi-Fi glove and controls with its buttons, and that shows how it’s feeling with animated eyes on an OLED screen.</p>
+    </section>
+
     <section id="introduction">
       <h2>Introduction</h2>
       <p>We designed a self-balancing robot companion that is controlled wirelessly through a glove. The robot balances upright on two wheels and can move forward, backward, and turn in either direction. Through a combination of hand gestures and finger-operated buttons, the user can drive the robot around and trigger preset behaviors that give it a more playful and expressive personality, and an OLED screen on the robot shows a pair of animated eyes.</p>
+      <p>We named the robot Brunter Vand, a combination of our two professors’ names: Van Hunter Adams and Bruce Land.</p>
       <p>Our rationale was twofold. We wanted to create a project that encourages human interaction with lively expression and playful feedback, while also integrating embedded control systems through cascaded angle, speed, and wheel position control loops. This let us tackle interesting technical challenges while building something with a human-centered purpose.</p>
-      <!-- Replace with a photo of the robot and glove together. -->
       <figure>
-        <div class="photo placeholder"><p>Photo: robot and glove</p></div>
+        <img src="images/robot-floor.jpg" alt="The lime green 3D printed robot balancing on two wheels on a lab floor, with two eyes on its OLED screen" width="1206" height="635">
+        <figcaption>Figure 1. The robot balancing on the lab floor.</figcaption>
       </figure>
     </section>
 
     <section id="demo">
       <h2>Demonstration video</h2>
-      <!-- Replace the placeholder div with the video, for example:
-           <iframe src="https://www.youtube.com/embed/VIDEO_ID" title="Robot Companion demonstration" allowfullscreen></iframe> -->
-      <div class="video placeholder"><p>Add the YouTube embed here.</p></div>
+      <iframe id="demo-video" src="https://www.youtube.com/embed/N7Q4k5WbVnI" title="Robot Companion demonstration video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      <p><a href="https://www.youtube.com/watch?v=N7Q4k5WbVnI">Watch on YouTube</a></p>
     </section>
 
     <section id="design">
       <h2>High-level design</h2>
-      <p>The system uses two Raspberry Pi Pico 2 W boards, one on the robot and one on the glove. The robot Pico takes in the robot IMU, the wheel encoders, and the time-of-flight sensor, in addition to the IMU and button data that the glove Pico sends over Wi-Fi, and uses all of it to balance, move around, and follow commands. Status messages, data, and commands are sent between the robot and the glove over Wi-Fi. The glove can also be plugged into a laptop to show the robot’s serial monitor and to update the robot’s firmware over the air.</p>
+      <p>The system uses two Raspberry Pi Pico W boards, one on the robot and one on the glove. The robot Pico takes in the robot IMU, the wheel encoders, and the time-of-flight sensor, in addition to the IMU and button data that the glove Pico sends over Wi-Fi, and uses all of it to balance, move around, and follow commands. Status messages, data, and commands are sent between the robot and the glove over Wi-Fi. The glove can also be plugged into a laptop to show the robot’s serial monitor and to update the robot’s firmware over the air.</p>
       <figure>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs></svg>
 <svg class="arch" viewBox="0 0 900 320" role="img" aria-labelledby="sys-title sys-desc">
@@ -58,7 +73,7 @@
   <text class="box-title" x="337.5" y="50" text-anchor="middle">8 buttons</text>
   <rect class="box main" x="200" y="120" width="180" height="90"/>
   <text class="box-title" x="290.0" y="162" text-anchor="middle">Glove</text>
-  <text class="box-note" x="290.0" y="178" text-anchor="middle">Pico 2 W</text>
+  <text class="box-note" x="290.0" y="178" text-anchor="middle">Pico W</text>
   <rect class="box sensor" x="600" y="20" width="86" height="50"/>
   <text class="box-title" x="643.0" y="42" text-anchor="middle">BNO085</text>
   <text class="box-note" x="643.0" y="58" text-anchor="middle">IMU</text>
@@ -70,7 +85,7 @@
   <text class="box-note" x="837.0" y="58" text-anchor="middle">sensor</text>
   <rect class="box main" x="600" y="120" width="280" height="90"/>
   <text class="box-title" x="740.0" y="162" text-anchor="middle">Robot</text>
-  <text class="box-note" x="740.0" y="178" text-anchor="middle">Pico 2 W</text>
+  <text class="box-note" x="740.0" y="178" text-anchor="middle">Pico W</text>
   <rect class="box output" x="620" y="260" width="110" height="50"/>
   <text class="box-title" x="675.0" y="290" text-anchor="middle">Motors</text>
   <rect class="box output" x="750" y="260" width="110" height="50"/>
@@ -95,8 +110,148 @@
   <text class="edge-label" x="490" y="206" text-anchor="middle">status reply, console output</text>
   <text class="edge-label wifi-label" x="490" y="168" text-anchor="middle">Wi-Fi (UDP)</text>
 </svg>
-        <figcaption>Figure 1. System overview.</figcaption>
+        <figcaption>Figure 2. System overview.</figcaption>
       </figure>
+
+      <h3>Hardware/software tradeoffs</h3>
+      <ul>
+        <li><b>Sensor fusion on the chip or in software.</b> On the robot, balance depends on a clean tilt angle, so we used the BNO085, which fuses its accelerometer and gyroscope on the chip and sends orientation, gyro rate, and linear acceleration every 5 ms, matching the control loop. It costs more than a basic IMU and needs SPI plus three extra pins (INT, RST, and WAKE). On the glove, small errors in hand angle don’t matter, so we used a cheap MPU6050 and fused its readings ourselves with a complementary filter.</li>
+        <li><b>Encoder counting in PIO instead of interrupts.</b> Our first version counted encoder edges with GPIO interrupts. At high wheel speeds, the interrupts could miss edges and take time away from the balance loop. Moving the decoding to the RP2040’s PIO hardware counts every edge without using either core.</li>
+        <li><b>Fixing motor limits in software.</b> The motors don’t turn below about 0.16 duty, and at speed their back-EMF eats into the duty available to balance. Instead of changing the driver or motors, we added a friction offset (<code>dead</code>) and a speed feedforward (<code>kv</code>) in software. This cost nothing in parts, but it added two more gains to tune.</li>
+        <li><b>Splitting the work between the two cores.</b> Core 0 only does time-critical work: sensors, estimation, safety, and control every 5 ms. The slower jobs (Wi-Fi, the OLED over SPI, and the range sensor over I2C) run on core 1, so a slow screen update can never delay a control tick. The cost is that the two cores have to pass commands and telemetry through shared state.</li>
+        <li><b>Estimating position instead of adding sensors.</b> The encoders measure the wheels relative to the body, and the wheels can slip. Instead of adding another sensor, a Kalman filter combines the encoders with the BNO085’s acceleration to estimate the robot’s position and speed.</li>
+        <li><b>Direct Wi-Fi with UDP.</b> The robot hosts its own network, so the two Picos need no router. We used UDP instead of TCP because glove data is replaced every 20 ms, so resending a lost packet would only deliver stale data late. Link loss is handled in software with timeouts instead.</li>
+        <li><b>Over-the-air updates instead of a cable.</b> The robot’s electronics are closed inside the printed case. Rather than opening it for every firmware change, we flashed updates over Wi-Fi through the glove. This took a lot of extra software, because the robot has to stage the new image in flash and check it before replacing the running program.</li>
+        <li><b>A software switch for a hardware mistake.</b> The range sensor’s opening was printed too small, so the sensor saw the case. With no time to reprint, we turned obstacle reactions off by default in software and kept a console command to turn them back on.</li>
+      </ul>
+    </section>
+
+    <section id="hardware">
+      <h2>Hardware design</h2>
+      <p>The robot and the glove each have their own Raspberry Pi Pico W. The schematics and every pin connection are in <a href="#wiring">Appendix C</a>.</p>
+
+      <h3>Materials</h3>
+      <p>Robot:</p>
+      <ul class="materials">
+        <li>Raspberry Pi Pico W</li>
+        <li>Adafruit BNO085 IMU</li>
+        <li>VL53L0X time-of-flight range sensor</li>
+        <li>2.42-inch 128×64 OLED (SSD1309)</li>
+        <li>L298N dual motor driver</li>
+        <li>LM2596 buck converter, set to 3.3 V</li>
+        <li>JGA25-371 DC gear motors with quadrature encoders (x2)</li>
+        <li>Wheels (x2)</li>
+        <li>Zeee 3S 11.1 V 2200 mAh LiPo battery</li>
+        <li>Power switch</li>
+        <li>470 µF capacitor</li>
+        <li>Perfboard</li>
+        <li>3D printed main body, back cover, internal plate, and lightning ears</li>
+        <li>M3/M4 screws, heat-set inserts, and zip ties</li>
+      </ul>
+      <p>Glove:</p>
+      <ul class="materials">
+        <li>Raspberry Pi Pico W</li>
+        <li>MPU6050 IMU</li>
+        <li>Push buttons (x8)</li>
+        <li>Breadboard</li>
+        <li>Jumper wires</li>
+        <li>Rubber band</li>
+      </ul>
+
+      <h3>Mechanical design</h3>
+      <p>We designed and 3D printed the robot chassis ourselves. It holds the power switch, motor driver, wheels, time-of-flight sensor, OLED screen, and IMU, fastened with M3/M4 screws, heat-set inserts, and zip ties. We also planned a 3D printed glove to hold the buttons, Pico W, and IMU, but ran out of time, so the glove electronics stayed on a breadboard tied to the hand with a rubber band.</p>
+      <p>The internal plate divides the body into two compartments. The Pico W and BNO085 share a perfboard resting on the upper compartment floor, and the battery is attached to its ceiling. The LM2596 buck converter and L298N motor driver mount to the lower compartment floor. The OLED and time-of-flight sensor sit behind the large and small front openings, respectively. The motor brackets bolt through the holes in the underside of the chassis.</p>
+      <figure>
+        <div id="cad-viewer">
+          <canvas tabindex="0" aria-label="3D robot assembly with rear open. Click a component to select it. Drag or use arrow keys to rotate, plus or minus to zoom, and Escape to clear selection."></canvas>
+          <div class="cad-selection" aria-live="polite" aria-atomic="true">
+            <strong id="cad-component-name">Explore the robot</strong>
+            <p id="cad-component-description">Click a component or choose one from the list to see its details.</p>
+          </div>
+          <div class="cad-controls">
+            <div class="cad-buttons">
+              <button type="button" data-view="front">Front</button>
+              <button type="button" data-view="rear">Rear interior</button>
+              <button type="button" data-view="zoom-in" aria-label="Zoom in">+</button>
+              <button type="button" data-view="zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" data-view="reset">Reset</button>
+            </div>
+            <label class="cad-explode">Exploded view <input type="range" min="0" max="100" value="0"></label>
+            <fieldset class="cad-parts">
+              <legend>Visible parts</legend>
+              <label><input type="checkbox" data-part="body" checked> Main body</label>
+              <label><input type="checkbox" data-part="plate" checked> Internal plate</label>
+              <label><input type="checkbox" data-part="ears" checked> Lightning ears</label>
+              <label><input type="checkbox" data-part="electronics" checked> Electronics</label>
+              <label><input type="checkbox" data-part="drivetrain" checked> Motors and wheels</label>
+              <label><input type="checkbox" data-part="wiring" checked> Wiring</label>
+            </fieldset>
+            <div class="cad-component">
+              <label for="cad-component">Inspect component</label>
+              <select id="cad-component"><option value="">All components</option></select>
+              <label><input type="checkbox" id="cad-isolate"> Show only selected</label>
+            </div>
+            <p class="cad-status">Loading the local CAD model…</p>
+          </div>
+        </div>
+        <figcaption>Interactive assembly using the printed CAD geometry with the rear open. The electronics, wheels, motor assemblies, and cable routes are simplified models based on the product dimensions, firmware configuration, wiring documentation, and assembly photos. Mounting positions, cable lengths, and dimensions without manufacturer specifications are approximate.</figcaption>
+      </figure>
+      <p>Component modeling references include the <a href="https://www.adafruit.com/product/4754">BNO085 breakout</a>, <a href="https://www.waveshare.com/2.42inch-oled-module.htm">Waveshare OLED</a>, <a href="https://tiendamia.com.uy/p/amz/b0d59z6qs2/zeee-3s-2200mah-shorty-pack-lipo-bateria-11-1v-50c-bateria">Zeee battery dimensions</a>, <a href="https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf">Pico mechanical dimensions</a>, and <a href="#wiring">our wiring connections</a>.</p>
+      <p>CAD downloads:
+        <a href="cad/main_body.stl" download>Main body</a>,
+        <a href="cad/back_cover.stl" download>back cover</a>,
+        <a href="cad/internal_plate.stl" download>internal plate</a>,
+        <a href="cad/lightning_ears.stl" download>lightning ear</a>.
+      </p>
+      <figure>
+        <a href="images/robot_wiring.jpg"><img class="wiring-photo" src="images/robot_wiring.jpg" width="1200" height="1600" loading="lazy" alt="Open rear of the lime green robot showing the battery and its connectors, a horizontal internal plate, circuit boards, wire bundles, two motors, and wheels."></a>
+        <figcaption>The assembled robot with its rear cover removed. The printed internal plate divides the electronics compartment. See <a href="#wiring">Appendix C</a> for the documented wiring connections.</figcaption>
+      </figure>
+
+      <h3>Raspberry Pi Pico W</h3>
+      <p>The Pico W breaks out the RP2040 microcontroller, which has two Arm Cortex-M0+ cores and 264 KB of on-chip SRAM, and adds 2 MB of flash and an Infineon CYW43439 2.4 GHz Wi-Fi chip. We used one on the robot and one on the glove, and the two talk to each other directly over Wi-Fi with no router in between. On the robot, one core runs the balance loop and the other handles Wi-Fi, the display, and the range sensor (see <a href="#software">Software design</a>). The robot Pico is powered from the L298N’s 5 V output through VSYS. The glove Pico is powered over USB from the laptop.</p>
+
+      <h3>BNO085 IMU</h3>
+      <p>The BNO085 measures the robot’s tilt. It fuses its own accelerometer and gyroscope on the chip and outputs orientation directly, so the Pico doesn’t have to run sensor fusion. We connected it over SPI at 3 MHz, the most the BNO085 allows, with an interrupt pin (INT) that goes low when data is ready, a reset pin, and a wake pin. The breakout’s P1 pin is tied to 3.3 V and P0 (the wake pin) is held high at reset, which together select SPI mode. It sits on the perfboard next to the Pico with +Z up and +X pointing forward, and we kept the SPI wires under 15 cm.</p>
+
+      <h3>Motors, encoders, and motor driver</h3>
+      <p>Each wheel is driven by a JGA25-371 DC gear motor with an 11-line quadrature encoder on the motor shaft. Counting every edge of both encoder channels gives 44 counts per motor turn. The listed gear ratio is 9.6:1, but when we turned a wheel exactly 10 times by hand, we measured 684 counts per wheel turn, so the actual gearbox is about 15.5:1. Each encoder’s A and B wires go to two consecutive GPIOs so a PIO state machine can decode them, and the encoders are powered from 3.3 V.</p>
+      <p>An L298N dual H-bridge drives both motors from the battery, controlled by four GPIOs (IN1–IN4) with the ENA and ENB enable jumpers fitted. In a duty sweep from 0.05 to 1.00 in both directions, wheel speed was linear in duty (R² = 0.999), but the motors didn’t turn below about 0.16 duty, which is why the firmware adds a 0.15 friction offset. The left motor is mounted mirrored, so its motor and encoder directions are flipped in software.</p>
+
+      <h3>Power</h3>
+      <p>A 3S LiPo battery (11.1 V, 2200 mAh) powers the robot. It feeds the L298N’s motor supply directly, and an LM2596 buck converter set to 3.3 V powers the BNO085, the range sensor, the OLED, and the encoders. The L298N’s onboard 5 V regulator powers the Pico through VSYS, and everything shares one ground. The Pico reset whenever the motors started, so we added a 470 µF capacitor across the L298N’s supply. We set the buck converter to 3.3 V before connecting anything to it, and always plugged in the battery before USB.</p>
+
+      <h3>OLED display</h3>
+      <p>The eyes are drawn on a 2.42-inch 128×64 monochrome OLED with an SSD1309 controller, mounted behind the large front opening. It connects over SPI at 4 MHz, with chip select, data/command, and reset pins. The animations are described in <a href="#eyes">OLED eyes</a>.</p>
+
+      <h3>VL53L0X range sensor</h3>
+      <p>The VL53L0X time-of-flight sensor sits behind the small front opening and measures distance over I2C at 400 kHz. It was meant for obstacle avoidance, but the opening was printed too small, so the sensor saw the chassis and always reported an obstacle. We turned obstacle reactions off by default and kept a console command to turn them back on.</p>
+
+      <h3>Glove</h3>
+      <figure class="float-right">
+        <video class="clip" src="images/glove-drive.mp4" poster="images/glove-drive.jpg" width="400" height="710" autoplay muted loop playsinline aria-label="A hand holding the breadboard glove controls the robot on the floor"></video>
+        <figcaption>Figure 3. Driving the robot with the breadboard “glove.”</figcaption>
+      </figure>
+      <p>We planned a 3D printed glove, but we didn’t have enough time to make a real one. Instead, our “glove” is the Pico W and a breadboard with the MPU6050 IMU and eight push buttons, held to the back of the hand with a rubber band.</p>
+      <p>The MPU6050 is a 6-axis accelerometer and gyroscope. It connects to the glove Pico over I2C at 400 kHz, with its interrupt pin on a GPIO, and we set it to sample at 200 Hz with a 44 Hz low-pass filter. It sits chip side down on the back of the hand, with its Y axis pointing toward the fingertips.</p>
+      <p>The eight buttons connect between a GPIO and ground with no resistors. The Pico’s internal pull-ups hold each pin high, and a press pulls it low.</p>
+
+      <h3>Building it</h3>
+      <p>With the materials list, the CAD files, and the pin tables in <a href="#wiring">Appendix C</a>, the robot can be rebuilt. These are the things we learned to check along the way:</p>
+      <ol>
+        <li>Print the main body, back cover, internal plate, and two lightning ears, and install the heat-set inserts.</li>
+        <li>Set the buck converter to 3.3 V <em>before</em> connecting anything to it, and never connect it to the Pico’s 3V3 pin (pin 36).</li>
+        <li>Fit the L298N’s ENA, ENB, and 5V-enable jumpers, and put the 470 µF capacitor across its +12V and GND terminals so the Pico doesn’t reset when the motors start.</li>
+        <li>Mount the BNO085 with +Z up and +X pointing forward, and keep its SPI wires under 15 cm. Tie P1 to 3.3 V and wire P0, INT, and RST to the Pico.</li>
+        <li>Mount the glove’s MPU6050 chip side down on the back of the hand, with its Y axis toward the fingertips. If it ends up flipped, change <code>IMU_AXIS_SIGN</code> in <code>glove/config.h</code> instead of rewiring.</li>
+        <li>Plug in the battery before USB, and unplug USB first.</li>
+        <li>Before arming, check directions with the wheels off the ground: tilting the top forward should raise the pitch, turning a wheel forward should count up, and an armed robot tilted forward should drive both wheels forward. If not, flip <code>IMU_PITCH_SIGN</code> or the encoder and motor signs in <code>robot/config.h</code>.</li>
+        <li>Hold the glove still for 1 s after powering it on, while it measures the gyro bias.</li>
+      </ol>
+    </section>
+
+    <section id="software">
+      <h2>Software design</h2>
 
       <h3>Program structure</h3>
       <p>The robot splits its work across the two cores of the Pico.</p>
@@ -167,7 +322,7 @@
   <path class="edge gate" d="M555,446 L668,446 L668,392" marker-end="url(#arch-arrow)"/>
   <text class="edge-label" x="677" y="452" text-anchor="start">motors on only while BALANCING</text>
 </svg>
-        <figcaption>Figure 2. Robot firmware. Each core runs its own loop, and the two share a small block of state.</figcaption>
+        <figcaption>Figure 4. Robot firmware. Each core runs its own loop, and the two share a small block of state.</figcaption>
       </figure>
 
       <h3>Control structure</h3>
@@ -181,104 +336,10 @@
         </tbody>
       </table>
       <p>The gain names follow one pattern: the first letter is the loop (a = angle, s = speed, p = position) and kp, ki, and kd are the three PID terms. On top of the cascade, <code>kv</code> adds duty to make up for the motors’ back-EMF at speed, <code>dead</code> (0.15) is a friction offset added to every wheel duty, and the duty is capped at 0.85.</p>
-    </section>
-
-    <section id="implementation">
-      <h2>Program and hardware design</h2>
-
-      <h3>Glove</h3>
-      <p>We planned a 3D printed glove, but we didn’t have enough time to make a real one. Instead, our “glove” is the Pico W and a breadboard with the MPU6050 IMU and eight push buttons, held to the back of the hand with a rubber band. At startup the glove averages one second of still readings to estimate the gyro bias, and a complementary filter combines the gyro and accelerometer to get the hand’s pitch and roll.</p>
-      <figure>
-<svg class="arch" viewBox="0 0 900 340" role="img" aria-labelledby="glove-title glove-desc">
-  <title id="glove-title">Glove firmware</title>
-  <desc id="glove-desc">The MPU6050 readings go through gyro bias calibration and a complementary filter. The buttons are debounced and counted. Both go into the glove packet, sent to the robot over Wi-Fi every 20 ms. The robot's status reply drives the link LED. Console lines and OTA updates from the laptop are relayed to the robot through the glove.</desc>
-  <rect class="box sensor" x="20" y="30" width="150" height="56"/>
-  <text class="box-title" x="95.0" y="54" text-anchor="middle">MPU6050 IMU</text>
-  <text class="box-note" x="95.0" y="72" text-anchor="middle">200 Hz, I2C</text>
-  <rect class="box" x="220" y="30" width="200" height="56"/>
-  <text class="box-title" x="320.0" y="54" text-anchor="middle">Orientation filter</text>
-  <text class="box-note" x="320.0" y="72" text-anchor="middle">gyro bias + complementary</text>
-  <rect class="box sensor" x="20" y="120" width="150" height="56"/>
-  <text class="box-title" x="95.0" y="153" text-anchor="middle">8 buttons</text>
-  <rect class="box" x="220" y="120" width="200" height="56"/>
-  <text class="box-title" x="320.0" y="144" text-anchor="middle">Debounce</text>
-  <text class="box-note" x="320.0" y="162" text-anchor="middle">+ press counters</text>
-  <rect class="box" x="470" y="60" width="180" height="86"/>
-  <text class="box-title" x="560.0" y="91" text-anchor="middle">Glove packet</text>
-  <text class="box-note" x="560.0" y="108" text-anchor="middle">angles, gyro rates,</text>
-  <text class="box-note" x="560.0" y="125" text-anchor="middle">buttons, presses</text>
-  <rect class="box ext" x="20" y="210" width="150" height="56"/>
-  <text class="box-title" x="95.0" y="234" text-anchor="middle">Laptop</text>
-  <text class="box-note" x="95.0" y="252" text-anchor="middle">USB serial</text>
-  <rect class="box" x="220" y="210" width="200" height="56"/>
-  <text class="box-title" x="320.0" y="234" text-anchor="middle">Console / OTA bridge</text>
-  <text class="box-note" x="320.0" y="252" text-anchor="middle">relays laptop ↔ robot</text>
-  <rect class="box output" x="220" y="280" width="200" height="50"/>
-  <text class="box-title" x="320.0" y="302" text-anchor="middle">Link LED</text>
-  <text class="box-note" x="320.0" y="318" text-anchor="middle">off / blinking / solid</text>
-  <rect class="box ext" x="740" y="30" width="140" height="300"/>
-  <text class="box-title" x="810.0" y="185" text-anchor="middle">Robot</text>
-  <path class="edge" d="M170,58 L218,58" marker-end="url(#arch-arrow)"/>
-  <path class="edge" d="M170,148 L218,148" marker-end="url(#arch-arrow)"/>
-  <path class="edge" d="M420,58 L445,58 L445,90 L468,90" marker-end="url(#arch-arrow)"/>
-  <path class="edge" d="M420,148 L445,148 L445,116 L468,116" marker-end="url(#arch-arrow)"/>
-  <path class="edge wifi" d="M650,103 L738,103" marker-end="url(#arch-arrow)"/>
-  <text class="edge-label" x="694" y="93" text-anchor="middle">every 20 ms</text>
-  <path class="edge" d="M172,238 L218,238" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
-  <path class="edge wifi" d="M422,238 L738,238" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
-  <text class="edge-label" x="580" y="228" text-anchor="middle">console lines, OTA chunks</text>
-  <path class="edge wifi" d="M738,305 L422,305" marker-end="url(#arch-arrow)"/>
-  <text class="edge-label" x="580" y="297" text-anchor="middle">status reply</text>
-</svg>
-        <figcaption>Figure 3. Glove firmware.</figcaption>
-      </figure>
-      <p>To drive, the user moves forward by pitching the hand down and backward by pitching it up. The first 15° of tilt does nothing, so a relaxed hand doesn’t move the robot. From 15° to 60° the speed grows linearly from 0 to 1,200 counts/s (36 cm/s), and it caps at 60°. The robot ramps toward that speed at 1,000 counts/s². Rolling the hand left or right turns the robot with the same scaling, up to a target of 1,500 counts/s, which is how much faster the outer wheel moves than the inner one.</p>
-
-      <figure id="glove-map" class="explorer">
-        <div class="explorer-controls">
-          <fieldset>
-            <legend>Glove motion</legend>
-            <label><input type="radio" name="glove-mode" value="drive" checked> Pitch (drive)</label>
-            <label><input type="radio" name="glove-mode" value="turn"> Roll (turn)</label>
-          </fieldset>
-          <label class="slider">
-            Hand angle: <output data-out="angle">+40°</output>
-            <input type="range" min="-75" max="75" step="1" value="40">
-          </label>
-        </div>
-        <svg viewBox="0 0 600 300" role="img" aria-label="Commanded speed is zero within 15 degrees of level, grows linearly to its maximum at 60 degrees, and stays capped beyond."></svg>
-        <p class="readout" data-out="readout" aria-live="polite"></p>
-        <figcaption>Figure 4. Glove angle to commanded speed or turn rate. Move the slider to try different hand angles.</figcaption>
-      </figure>
-
-      <p>The buttons trigger the robot’s other behaviors:</p>
-      <table>
-        <thead><tr><th scope="col">Button</th><th scope="col">Behavior</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">1</th><td><b>Arm / disarm.</b> Arms the robot, or disarms it if it is already armed.</td></tr>
-          <tr><th scope="row">2</th><td><b>Still / wander.</b> In wander mode, after 1–3 seconds with no glove input the robot picks one of three things to do. It rolls (50% chance) at 300 counts/s for 0.8–1.6 seconds in a random direction, returning if it gets more than 25 cm from where wandering started. It turns (40%) left or right by a random 60–180°. Or it wiggles (10%).</td></tr>
-          <tr><th scope="row">3</th><td><b>Wiggle.</b> Turns with ±0.08 duty, flipping direction every 150 ms, for three left-right cycles (900 ms total).</td></tr>
-          <tr><th scope="row">4</th><td><b>Set home.</b> Marks a location. The robot then keeps track of how far it has moved using the wheel counts and the yaw angle.</td></tr>
-          <tr><th scope="row">5</th><td><b>Return home.</b> Turns in place with ±0.12 duty, slowing to ±0.08 for the last 30 percent. Once it points within 8° of home it drives at 300 counts/s, slowing for the last 5 cm, and stops within 3 cm. It gives up after 30 seconds.</td></tr>
-          <tr><th scope="row">6</th><td><b>Spin.</b> A full turn in place with a fixed duty of ±0.12.</td></tr>
-          <tr><th scope="row">7</th><td><b>Circle.</b> Drives in a loop at 1,200 counts/s with a fixed turn of ±0.20 duty. It ramps up fast at 2,500 counts/s², slows down at 300 counts/s² before stopping, and gives up after 20 seconds if it hasn’t turned 360°.</td></tr>
-          <tr><th scope="row">8</th><td><b>Halt.</b> Press once to halt the current command and ignore all glove input except arm/disarm. Press again to go back to normal.</td></tr>
-        </tbody>
-      </table>
-      <p>The planner gives commands this priority: halt, then wiggle/return/spin/circle, then glove orientation, then wander.</p>
-      <!-- Optional: add a photo of the glove with the buttons labeled. -->
-
-      <h3>Wi-Fi communication</h3>
-      <p>The robot Pico hosts its own Wi-Fi network as an access point on 2.4 GHz channel 11. We picked channel 11 because the Pico’s default channel (3) overlaps the busy channels 1 and 6. The robot is always 192.168.4.1 and the glove joins at a fixed address, 192.168.4.2, so there is no DHCP server. No router, school Wi-Fi, or internet is involved: the two Picos talk directly.</p>
-      <p>We used UDP instead of TCP. Glove data is sent 50 times a second, so a lost packet is replaced 20 ms later anyway, and resending it would only deliver stale data late. Everything goes over one UDP port, 4210, on both boards. The first byte of every packet is a type tag (glove state, robot status, console in/out, and the OTA types), and the packets are C structs sent as raw bytes. That is safe because both boards are the same chip with the same compiler, so the memory layout matches. A packet with the wrong tag or length is ignored, and whenever a struct changes its tag changes too, so old firmware ignores new packets instead of misreading them.</p>
-      <p>Every 20 ms the glove sends the buttons held, a press counter per button, whether its IMU is OK, the hand’s roll, pitch, and yaw, and the gyro rates on three axes. Arming uses the button 1 press counter, not whether it is held, so a press still counts even if some packets are lost. The robot replies to every glove packet with a status packet (state, armed, pitch). The glove’s LED shows the link: off means it is searching for the network, blinking means it joined but the robot isn’t replying, and solid means linked.</p>
-      <p>Glove data older than 300 ms counts as “glove gone,” so tilt driving stops, and gyro data older than 60 ms doesn’t steer, so a dropped link stops a turn. Losing the link never disarms the robot. It just keeps balancing in place.</p>
-      <p>The glove also doubles as the laptop’s serial connection to the robot. With the glove plugged into the laptop and a serial monitor open, each typed line becomes one UDP packet to the robot. On the robot, the Wi-Fi console is registered as a second stdio driver, so every printf and every serial command works the same over USB or Wi-Fi. This let us tune the robot without a cable.</p>
-
-      <h3>Sensors and state estimation</h3>
-      <p>The robot uses a BNO085 IMU over SPI. The BNO085 internally combines its gyro and accelerometer, and we convert its quaternion output to pitch, roll, and yaw in degrees. Pitch rate comes directly from the gyro. Yaw drifts slowly because we use the game rotation vector, which has no compass. The IMU pulls its INT pin low when data is waiting.</p>
+      <h3>State estimation and motor control</h3>
+      <p>We convert the BNO085’s quaternion output to pitch, roll, and yaw in degrees. Pitch rate comes directly from the gyro. Yaw drifts slowly because we use the game rotation vector, which has no compass. The IMU pulls its INT pin low when data is waiting.</p>
       <p>Each wheel motor has a quadrature encoder. A PIO block reads the two encoder pins and counts each tick independently of the cores. One wheel turn is 684 counts. Because the encoders measure the wheel relative to the body, we add the body pitch (converted to counts) to the average of the left and right counts. That position, along with the BNO085’s linear acceleration, goes into a Kalman filter that outputs a smooth position and velocity.</p>
-      <p>An L298N dual H-bridge drives the two DC motors. To turn, one wheel gets +x duty and the other gets −x. A heading hold (<code>hkp 0.002</code>) keeps the left−right wheel count difference at its target, so the robot drives straight, and steering just moves that target.</p>
+      <p>To turn, one wheel gets +x duty and the other gets −x. A heading hold (<code>hkp 0.002</code>) keeps the left−right wheel count difference at its target, so the robot drives straight, and steering just moves that target.</p>
 
       <h3>Safety state machine</h3>
       <figure>
@@ -343,7 +404,96 @@
         <li><b>LOOP_FAULT</b>: a control tick arrives more than 10 ms late.</li>
       </ul>
 
-      <h3>OLED eyes</h3>
+      <h3>Glove firmware</h3>
+      <p>At startup the glove averages one second of still readings to estimate the gyro bias, and a complementary filter combines the gyro and accelerometer to get the hand’s pitch and roll.</p>
+      <p>To drive, the user moves forward by pitching the hand down and backward by pitching it up. The first 15° of tilt does nothing, so a relaxed hand doesn’t move the robot. From 15° to 60° the speed grows linearly from 0 to 1,200 counts/s (36 cm/s), and it caps at 60°. The robot ramps toward that speed at 1,000 counts/s². Rolling the hand left or right turns the robot with the same scaling, up to a target of 1,500 counts/s, which is how much faster the outer wheel moves than the inner one.</p>
+      <figure>
+<svg class="arch" viewBox="0 0 900 340" role="img" aria-labelledby="glove-title glove-desc">
+  <title id="glove-title">Glove firmware</title>
+  <desc id="glove-desc">The MPU6050 readings go through gyro bias calibration and a complementary filter. The buttons are debounced and counted. Both go into the glove packet, sent to the robot over Wi-Fi every 20 ms. The robot's status reply drives the link LED. Console lines and OTA updates from the laptop are relayed to the robot through the glove.</desc>
+  <rect class="box sensor" x="20" y="30" width="150" height="56"/>
+  <text class="box-title" x="95.0" y="54" text-anchor="middle">MPU6050 IMU</text>
+  <text class="box-note" x="95.0" y="72" text-anchor="middle">200 Hz, I2C</text>
+  <rect class="box" x="220" y="30" width="200" height="56"/>
+  <text class="box-title" x="320.0" y="54" text-anchor="middle">Orientation filter</text>
+  <text class="box-note" x="320.0" y="72" text-anchor="middle">gyro bias + complementary</text>
+  <rect class="box sensor" x="20" y="120" width="150" height="56"/>
+  <text class="box-title" x="95.0" y="153" text-anchor="middle">8 buttons</text>
+  <rect class="box" x="220" y="120" width="200" height="56"/>
+  <text class="box-title" x="320.0" y="144" text-anchor="middle">Debounce</text>
+  <text class="box-note" x="320.0" y="162" text-anchor="middle">+ press counters</text>
+  <rect class="box" x="470" y="60" width="180" height="86"/>
+  <text class="box-title" x="560.0" y="91" text-anchor="middle">Glove packet</text>
+  <text class="box-note" x="560.0" y="108" text-anchor="middle">angles, gyro rates,</text>
+  <text class="box-note" x="560.0" y="125" text-anchor="middle">buttons, presses</text>
+  <rect class="box ext" x="20" y="210" width="150" height="56"/>
+  <text class="box-title" x="95.0" y="234" text-anchor="middle">Laptop</text>
+  <text class="box-note" x="95.0" y="252" text-anchor="middle">USB serial</text>
+  <rect class="box" x="220" y="210" width="200" height="56"/>
+  <text class="box-title" x="320.0" y="234" text-anchor="middle">Console / OTA bridge</text>
+  <text class="box-note" x="320.0" y="252" text-anchor="middle">relays laptop ↔ robot</text>
+  <rect class="box output" x="220" y="280" width="200" height="50"/>
+  <text class="box-title" x="320.0" y="302" text-anchor="middle">Link LED</text>
+  <text class="box-note" x="320.0" y="318" text-anchor="middle">off / blinking / solid</text>
+  <rect class="box ext" x="740" y="30" width="140" height="300"/>
+  <text class="box-title" x="810.0" y="185" text-anchor="middle">Robot</text>
+  <path class="edge" d="M170,58 L218,58" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M170,148 L218,148" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M420,58 L445,58 L445,90 L468,90" marker-end="url(#arch-arrow)"/>
+  <path class="edge" d="M420,148 L445,148 L445,116 L468,116" marker-end="url(#arch-arrow)"/>
+  <path class="edge wifi" d="M650,103 L738,103" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="694" y="93" text-anchor="middle">every 20 ms</text>
+  <path class="edge" d="M172,238 L218,238" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+  <path class="edge wifi" d="M422,238 L738,238" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="580" y="228" text-anchor="middle">console lines, OTA chunks</text>
+  <path class="edge wifi" d="M738,305 L422,305" marker-end="url(#arch-arrow)"/>
+  <text class="edge-label" x="580" y="297" text-anchor="middle">status reply</text>
+</svg>
+        <figcaption>Figure 6. Glove firmware.</figcaption>
+      </figure>
+
+      <figure id="glove-map" class="explorer">
+        <div class="explorer-controls">
+          <fieldset>
+            <legend>Glove motion</legend>
+            <label><input type="radio" name="glove-mode" value="drive" checked> Pitch (drive)</label>
+            <label><input type="radio" name="glove-mode" value="turn"> Roll (turn)</label>
+          </fieldset>
+          <label class="slider">
+            Hand angle: <output data-out="angle">+40°</output>
+            <input type="range" min="-75" max="75" step="1" value="40">
+          </label>
+        </div>
+        <svg viewBox="0 0 600 300" role="img" aria-label="Commanded speed is zero within 15 degrees of level, grows linearly to its maximum at 60 degrees, and stays capped beyond."></svg>
+        <p class="readout" data-out="readout" aria-live="polite"></p>
+        <figcaption>Figure 7. Glove angle to commanded speed or turn rate. Move the slider to try different hand angles.</figcaption>
+      </figure>
+
+      <p>The buttons trigger the robot’s other behaviors:</p>
+      <table>
+        <thead><tr><th scope="col">Button</th><th scope="col">Behavior</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td><b>Arm / disarm.</b> Arms the robot, or disarms it if it is already armed.</td></tr>
+          <tr><th scope="row">2</th><td><b>Still / wander.</b> In wander mode, after 1–3 seconds with no glove input the robot picks one of three things to do. It rolls (50% chance) at 300 counts/s for 0.8–1.6 seconds in a random direction, returning if it gets more than 25 cm from where wandering started. It turns (40%) left or right by a random 60–180°. Or it wiggles (10%).</td></tr>
+          <tr><th scope="row">3</th><td><b>Wiggle.</b> Turns with ±0.08 duty, flipping direction every 150 ms, for three left-right cycles (900 ms total).</td></tr>
+          <tr><th scope="row">4</th><td><b>Set home.</b> Marks a location. The robot then keeps track of how far it has moved using the wheel counts and the yaw angle.</td></tr>
+          <tr><th scope="row">5</th><td><b>Return home.</b> Turns in place with ±0.12 duty, slowing to ±0.08 for the last 30 percent. Once it points within 8° of home it drives at 300 counts/s, slowing for the last 5 cm, and stops within 3 cm. It gives up after 30 seconds.</td></tr>
+          <tr><th scope="row">6</th><td><b>Spin.</b> A full turn in place with a fixed duty of ±0.12.</td></tr>
+          <tr><th scope="row">7</th><td><b>Circle.</b> Drives in a loop at 1,200 counts/s with a fixed turn of ±0.20 duty. It ramps up fast at 2,500 counts/s², slows down at 300 counts/s² before stopping, and gives up after 20 seconds if it hasn’t turned 360°.</td></tr>
+          <tr><th scope="row">8</th><td><b>Halt.</b> Press once to halt the current command and ignore all glove input except arm/disarm. Press again to go back to normal.</td></tr>
+        </tbody>
+      </table>
+      <p>The planner gives commands this priority: halt, then wiggle/return/spin/circle, then glove orientation, then wander.</p>
+      <!-- Optional: add a photo of the glove with the buttons labeled. -->
+
+      <h3>Wi-Fi communication</h3>
+      <p>The robot Pico hosts its own Wi-Fi network as an access point on 2.4 GHz channel 11. We picked channel 11 because the Pico’s default channel (3) overlaps the busy channels 1 and 6. The robot is always 192.168.4.1 and the glove joins at a fixed address, 192.168.4.2, so there is no DHCP server. No router, school Wi-Fi, or internet is involved: the two Picos talk directly.</p>
+      <p>We used UDP instead of TCP. Glove data is sent 50 times a second, so a lost packet is replaced 20 ms later anyway, and resending it would only deliver stale data late. Everything goes over one UDP port, 4210, on both boards. The first byte of every packet is a type tag (glove state, robot status, console in/out, and the OTA types), and the packets are C structs sent as raw bytes. That is safe because both boards are the same chip with the same compiler, so the memory layout matches. A packet with the wrong tag or length is ignored, and whenever a struct changes its tag changes too, so old firmware ignores new packets instead of misreading them.</p>
+      <p>Every 20 ms the glove sends the buttons held, a press counter per button, whether its IMU is OK, the hand’s roll, pitch, and yaw, and the gyro rates on three axes. Arming uses the button 1 press counter, not whether it is held, so a press still counts even if some packets are lost. The robot replies to every glove packet with a status packet (state, armed, pitch). The glove’s LED shows the link: off means it is searching for the network, blinking means it joined but the robot isn’t replying, and solid means linked.</p>
+      <p>Glove data older than 300 ms counts as “glove gone,” so tilt driving stops, and gyro data older than 60 ms doesn’t steer, so a dropped link stops a turn. Losing the link never disarms the robot. It just keeps balancing in place.</p>
+      <p>The glove also doubles as the laptop’s serial connection to the robot. With the glove plugged into the laptop and a serial monitor open, each typed line becomes one UDP packet to the robot. On the robot, the Wi-Fi console is registered as a second stdio driver, so every printf and every serial command works the same over USB or Wi-Fi. This let us tune the robot without a cable.</p>
+
+      <h3 id="eyes">OLED eyes</h3>
       <p>The OLED is a 128×64 screen redrawn at 20 Hz from core 1. The eye animation is adapted from Intellar’s <code>oled_eye_display</code>. The faces below are our eye code ported to JavaScript, so they are drawn the same way as on the robot.</p>
       <figure>
         <ul class="faces">
@@ -358,10 +508,17 @@
           <li><div class="oled"><canvas data-face="home" aria-hidden="true"></canvas></div>Happy eyes when returning home</li>
           <li><div class="oled"><canvas data-face="fault" aria-hidden="true"></canvas></div>Closed eyes when faulting</li>
         </ul>
-        <figcaption>Figure 6. The robot’s eye expressions.</figcaption>
+        <figcaption>Figure 8. The robot’s eye expressions.</figcaption>
+      </figure>
+      <figure>
+        <div class="photo-pair">
+          <img style="--ratio: 0.593" src="images/robot-awake.jpg" alt="Front of the robot with both eyes fully open on the OLED" width="593" height="1000">
+          <img style="--ratio: 0.75" src="images/robot-asleep.jpg" alt="Front of the robot with closed, sleeping eyes and a small z on the OLED" width="750" height="1000">
+        </div>
+        <figcaption>Figure 9. The eyes on the real screen: awake while driving (left) and asleep (right).</figcaption>
       </figure>
 
-      <h3>Over-the-air updates</h3>
+      <h3 id="ota">Over-the-air updates</h3>
       <p>We added over-the-air (OTA) updates so we could flash new robot firmware without a USB cable. A laptop script builds <code>robot.bin</code> (about 360 KB), computes its CRC-32, and finds the glove by asking every Pico on USB <code>!id</code> and waiting for <code>!bridge</code>. The glove forwards the update to the robot with three packet types:</p>
       <ol>
         <li><b>BEGIN</b> (image size and CRC): the robot refuses if it is armed or the image is too big.</li>
@@ -370,15 +527,13 @@
       </ol>
       <p>Chunks are staged in a separate area of flash starting at 1 MiB, not over the running program, and the last 8 KiB of flash (the saved tuning values) is never touched. Flash is written from core 1 while core 0 is briefly paused, because nothing can run from flash while it is being written. To install, core 0 stops the watchdog, resets core 1, turns off interrupts, and copies the staged image over the program sector by sector, running from RAM because it is overwriting its own code. It then writes a marker into a watchdog scratch register and reboots, so the robot knows it was an install and not a crash. BOOTSEL over USB still works as a fallback.</p>
 
-      <h3>Mechanical design</h3>
-      <p>We designed and 3D printed the robot chassis ourselves. It holds the power switch, motor driver, wheels, time-of-flight sensor, OLED screen, and IMU, fastened with M3/M4 screws, heat-set inserts, and zip ties. We also planned a 3D printed glove to hold the buttons, Pico W, and IMU, but ran out of time, so the glove electronics stayed on a breadboard tied to the hand with a rubber band.</p>
-      <!-- Add the CAD renders or print photos here. -->
-      <figure>
-        <div class="photo placeholder"><p>3D print design</p></div>
-      </figure>
-
-      <h3>Use of AI</h3>
-      <p>We used Claude Code to review driver gaps, implement portions of the glove firmware and wireless protocol, and help interpret tuning logs. Our project log records the prompts and resulting changes. We used motor tests and telemetry from the physical robot to decide which gains to keep. Codex helped draft this website from our project notes and firmware, and Claude Code built its interactive figures.</p>
+      <h3>Parts that were tricky to write</h3>
+      <ul>
+        <li><b>The BNO085 driver.</b> We wrote it ourselves from CEVA’s SH-2 and SHTP reference manuals and the BNO08X datasheet. The sensor only accepts an SPI transaction while it holds INT low, and every transfer is full duplex, so the sensor sends its next packet while the Pico sends its own. To send a command when the sensor has nothing waiting, the Pico pulls the wake line low and waits for INT. The same wake pin is also the strap that picks SPI mode at reset, so it has to be held high while the sensor comes out of reset.</li>
+        <li><b>Installing an update over the running program.</b> The OTA installer has to copy the new image over the code that is running it, so it runs from RAM with interrupts off and core 1 stopped (see <a href="#ota">Over-the-air updates</a>).</li>
+        <li><b>Return home with a wrapping angle.</b> Return home first learns which way turning moves the IMU yaw. Our first version judged this by whether the angle to home grew. When home was nearly behind the robot, that angle crossed ±180°, wrapped around, and flipped the turn direction, so the robot wiggled in place forever. It now learns from how far the yaw itself moved compared with the duty it applied, and it keeps its turn direction while home is more than 150° away.</li>
+        <li><b>Keeping Wi-Fi alive.</b> During testing, the Pico W’s Wi-Fi chip sometimes stopped answering. Both boards now ask the chip for its MAC address every 2 s and restart just the radio after three failures in a row. Because Wi-Fi runs on core 1, the robot keeps balancing while the radio restarts.</li>
+      </ul>
     </section>
 
     <section id="results">
@@ -413,12 +568,16 @@
       </table>
       <p>The trim of −0.9° is the balance point. The robot’s center of mass isn’t exactly over the axle because it is front-heavy, so “balanced” is about 0.9° back from 0° on the IMU. If trim is wrong, the robot thinks it is leaning when it isn’t and keeps driving one way.</p>
 
-      <!-- Add a tuning plot from the 50 Hz log, e.g. pitch and target pitch vs. time before and after akd 0.0045. -->
-      <figure>
-        <div class="plot placeholder"><p>Tuning plot</p></div>
+      <figure id="skp-plot" class="log-figure">
+        <div class="plots"></div>
+        <figcaption>Figure 10. Wheel speed for the first 3 s after each <code>skp</code> change, from our Dec 8 logs. At 0.008 and 0.010 the robot stays within about ±190 counts/s. At 0.012 it swings about ±300 counts/s, roughly 3.4 times a second. Hover over a plot, or focus it and use the arrow keys, to read values. Data: <a href="data/skp-0.008.csv">0.008</a>, <a href="data/skp-0.010.csv">0.010</a>, <a href="data/skp-0.012.csv">0.012</a> (CSV).</figcaption>
       </figure>
 
       <h3>Forward push runaway</h3>
+      <figure class="float-right">
+        <video class="clip" src="images/push-runaway.mp4" poster="images/push-runaway.jpg" width="400" height="710" autoplay muted loop playsinline aria-label="After a push, the robot keeps rolling forward across the floor"></video>
+        <figcaption>Figure 11. A push during tuning: the robot keeps rolling forward instead of catching itself (2× speed).</figcaption>
+      </figure>
       <p>When pushed backward the robot caught itself, but when pushed forward it ran away. Our first guess was the lean limit, but <code>lean 9</code> didn’t fix it. The log showed the target pinned at −9.9° while the tilt stayed 5–6° short at only 0.3–0.4 duty, and the speed reached 2,000 counts/s.</p>
       <p>The problem was back-EMF. A spinning motor pushes back in proportion to its speed, which uses up duty, so at speed the angle loop couldn’t get enough net duty to lean back and brake. We added <code>kv</code>, duty per count/s of speed, measured at about 0.0002 (0.36 duty held 2,000 counts/s). It took four versions:</p>
       <ol>
@@ -429,10 +588,22 @@
       </ol>
       <p>Last, glove driving rocked because the hand is never steady, so we made the speed ramp smooth.</p>
 
-      <!-- Add a plot of the forward-push runaway with and without kv. -->
-      <figure>
-        <div class="plot placeholder"><p>Forward push plot</p></div>
+      <figure id="push-plot" class="log-figure clear">
+        <div class="plots two-up"></div>
+        <figcaption>Figure 12. A forward push (dotted line at 0 s) before and after <code>kv</code>. Negative tilt is leaning back, which brakes a forward roll. Without kv (with <code>lean 9</code> at the time), the target was stuck at −9.9° but the tilt stayed 4.5–6.7° short, and the speed took 1.7 s to fall below 1,000 counts/s. With <code>kv 0.0002</code>, the tilt came within about 1° of its target in 0.2 s, and the speed fell below 1,000 counts/s in 1.1 s. Data: <a href="data/push-before-kv.csv">without kv</a>, <a href="data/push-with-kv.csv">with kv</a> (CSV).</figcaption>
       </figure>
+
+      <h3>Things we tried that didn’t work</h3>
+      <ul>
+        <li><b>BNO085 over I2C.</b> We first wired the BNO085 over I2C, where reading a report meant reading the packet header and then re-reading the whole packet, which took over 1 ms. Switching to SPI made each packet one transfer and cut a report to under 0.1 ms.</li>
+        <li><b>Counting encoder edges with interrupts.</b> At high wheel speeds the interrupts could miss edges and take time from the balance loop, so we moved the decoding to PIO.</li>
+        <li><b>Quick counts per wheel turn.</b> Our first hand counts gave 589 and then 612 counts per turn. Two careful 10-turn runs agreed on about 684, which is what we use.</li>
+        <li><b>A forward-only bow.</b> The first bow tilted the robot forward for a moment, but a two-wheeled robot that leans forward accelerates. The body tilted about 3.5° while the robot rolled forward at 650 counts/s, and then the speed loop braked hard. We changed it to a nod, tilting forward and then back over 1 s, so the second half brakes the first.</li>
+        <li><b>A bigger lean limit and kv on the measured speed.</b> Neither fixed the forward runaway (see <a href="#push-plot">Figure 12</a> and the list above it).</li>
+        <li><b>Steering by twisting the hand.</b> Our first glove steering copied the hand’s yaw, so twisting the wrist turned the robot. We replaced it with steering by hand roll, where tilting the hand left or right sets a turn rate and leveling it stops the turn.</li>
+        <li><b>The time-of-flight sensor.</b> The opening for the range sensor in our CAD was too small, so the sensor saw the edge of the box instead of what was in front of the robot, and it always reported an obstacle. We never had time to redo the CAD and reprint the body, so obstacle avoidance stayed off.</li>
+        <li><b>A 3D printed glove.</b> We designed for one but ran out of time, so the glove stayed a breadboard held on with a rubber band.</li>
+      </ul>
 
       <h3>Remaining issues</h3>
       <ul>
@@ -448,27 +619,88 @@
       <p>Our goal was a robot companion that reliably balances on two wheels, responds intuitively to hand gestures, and performs expressive movements through button-controlled interactions. The robot balances, drives and turns from the glove, and has a set of playful behaviors and faces. Obstacle avoidance was the part we didn’t finish, because the range sensor could see its own chassis. Next time we would use gearboxes with less backlash, widen the range sensor opening, and build the 3D printed glove we had planned instead of the rubber-banded breadboard.</p>
 
       <h3>Standards and safety</h3>
-      <p>ISO 12100 is the international safety standard for machinery design, risk assessment, and risk reduction. It applies to our robot because it could lose balance and fall over, move unexpectedly, or collide with nearby objects. We addressed this with a maximum tilt threshold that disables the motors if the robot falls, a wireless timeout that cancels movement commands if the glove disconnects, and a requirement that the robot be armed and held upright before the motors turn on. UL 2054 covers portable batteries, including protection against overheating, short circuits, and fire hazards. Because the Pico 2 W uses wireless communication, FCC Part 15 regulations on radio frequency emissions also apply.</p>
+      <p>ISO 12100 is the international safety standard for machinery design, risk assessment, and risk reduction. It applies to our robot because it could lose balance and fall over, move unexpectedly, or collide with nearby objects. We addressed this with a maximum tilt threshold that disables the motors if the robot falls, a wireless timeout that cancels movement commands if the glove disconnects, and a requirement that the robot be armed and held upright before the motors turn on. UL 2054 covers portable batteries, including protection against overheating, short circuits, and fire hazards. Because the Pico W uses wireless communication, FCC Part 15 regulations on radio frequency emissions also apply.</p>
       <p>Since the glove is worn on the user’s hand, it uses only low-voltage electronics, and because it is held on with a rubber band it can be removed easily. Users have different hand sizes and may have difficulty performing precise gestures, so the glove has a 15° neutral zone that stops commanded movement, and the finger buttons reduce reliance on wrist movements alone. The robot is intended for indoor educational demonstrations rather than public transportation or medical use, so motor vehicle codes and FDA medical device regulations do not apply.</p>
       <!-- Complete the discussion of any additional IP and ethical considerations before submission. -->
 
       <h3>Intellectual property</h3>
-      <p>Third-party code is credited in the references and used under its license: the eye animation (MIT), the PIO quadrature encoder program (BSD-3-Clause), and the VL53L0X initialization based on Pololu’s library.</p>
+      <p><b>Reused code.</b> We reused three pieces of other people’s code, each under an open-source license that allows it, with the copyright notices kept in our repository:</p>
+      <ul>
+        <li><b>OLED eye animation.</b> The robot’s eyes are adapted from Intellar’s <code>oled_eye_display</code> (MIT License, copyright 2024 Intellar). We changed the expressions and added our own faces and triggers, but the eye drawing comes from their code. The animated eyes on this website are a JavaScript port of the same code.</li>
+        <li><b>VL53L0X setup.</b> ST doesn’t document the range sensor’s registers, so our initialization sequence follows ST’s VL53L0X API as distilled by Pololu’s <code>vl53l0x-arduino</code> library (copyright 2017–2022 Pololu, MIT-style license).</li>
+        <li><b>Quadrature encoder decoder.</b> The PIO program is adapted from the <code>quadrature_encoder</code> example in Raspberry Pi’s pico-examples (BSD-3-Clause, copyright 2023 Raspberry Pi).</li>
+      </ul>
+      <p><b>Libraries and documentation.</b> The firmware is built on the Raspberry Pi Pico SDK, which includes the CYW43 Wi-Fi driver and the lwIP network stack, used as distributed under their licenses. We wrote the BNO085 driver ourselves from CEVA’s published SH-2 and SHTP reference manuals and the BNO08X datasheet, without reusing any driver code.</p>
+      <p><b>Designs.</b> We designed the chassis and all of the 3D printed parts ourselves. We didn’t reuse anyone else’s mechanical design.</p>
+      <p><b>Public domain code.</b> We didn’t use any public domain code. Everything not listed above was written by our team, with the help described in the next section.</p>
+
+      <h3>Use of AI</h3>
+      <p>We used Claude Code to review driver gaps, implement portions of the glove firmware and wireless protocol, and help interpret tuning logs. Our project log records the prompts and resulting changes. We used motor tests and telemetry from the physical robot to decide which gains to keep. Codex helped draft this website from our project notes and firmware, and Claude Code built its interactive figures.</p>
     </section>
 
     <section id="appendices">
       <h2>Appendices</h2>
       <h3>Appendix A. Permissions</h3>
-      <p>Course website and video publication decisions are pending.</p>
-      <!-- Replace with the team's two exact permission statements from page 8 of the course handout. -->
+      <p>The group approves this report for inclusion on the course website.</p>
+      <p>The group approves the video for inclusion on the course YouTube channel.</p>
       <h3>Appendix B. Program listings</h3>
       <p>The robot controller is in <code>robot/balance.c</code>, glove orientation estimation is in <code>glove/gesture.c</code>, and the two boards share packet definitions in <code>common/protocol.h</code>.</p>
       <!-- Add the final commented listings to code/ and link them here. -->
-      <h3>Appendix C. Schematics</h3>
-      <!-- Add the final drawings to schematics/ and link them here. -->
+      <h3 id="wiring">Appendix C. Wiring</h3>
+      <p>These connections are taken from the project's wiring documentation. Header pin numbers refer to the physical Pico pins, while GP numbers refer to GPIOs. The photograph above shows how the electronics are packaged inside the robot.</p>
       <figure>
-        <div class="photo placeholder"><p>Wiring schematics</p></div>
+        <a href="schematics/robot-schematic.png"><img src="schematics/robot-schematic.png" width="2880" height="1830" loading="lazy" alt="Robot schematic: the Pico W connects to the VL53L0X over I2C0, the BNO085 over SPI0 with INT, RST, and WAKE lines, the OLED over SPI1, both motor encoders, and the L298N inputs IN1 to IN4. The 3S LiPo feeds the L298N +12V input, the LM2596 buck module set to 3.3 V, and a 470 µF capacitor. The L298N's +5V output powers the Pico's VSYS."></a>
+        <figcaption>Figure 13. Robot schematic: Pico W, sensors, motor driver, and power. Click to open full size.</figcaption>
       </figure>
+      <figure>
+        <a href="schematics/glove-schematic.png"><img src="schematics/glove-schematic.png" width="1920" height="1780" loading="lazy" alt="Glove schematic: the Pico W connects to the MPU6050 over I2C0 on GP4 and GP5 with INT on GP6, and to eight push buttons that each short a GPIO to ground."></a>
+        <figcaption>Figure 14. Glove schematic: Pico W, MPU6050, and buttons. Click to open full size.</figcaption>
+      </figure>
+      <h4>Robot signal connections</h4>
+      <table class="wiring-table">
+        <thead><tr><th scope="col">Component</th><th scope="col">Pico GPIO (header pin)</th><th scope="col">Component signal</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">VL53L0X (I²C)</th><td>GP0 (1), GP1 (2)</td><td>SDA, SCL</td></tr>
+          <tr><th scope="row">Left encoder</th><td>GP2 (4), GP3 (5)</td><td>A (yellow), B (green)</td></tr>
+          <tr><th scope="row">BNO085 (SPI0)</th><td>GP4 (6), GP5 (7), GP6 (9), GP7 (10)</td><td>MISO (SDA), CS, SCK (SCL), MOSI (DI)</td></tr>
+          <tr><th scope="row">BNO085 control</th><td>GP20 (26), GP21 (27), GP22 (29)</td><td>INT, RST, P0</td></tr>
+          <tr><th scope="row">Right encoder</th><td>GP8 (11), GP9 (12)</td><td>A (yellow), B (green)</td></tr>
+          <tr><th scope="row">OLED (SPI1)</th><td>GP10 (14), GP11 (15), GP12 (16), GP13 (17), GP14 (19)</td><td>CLK, DIN, RST, CS, DC</td></tr>
+          <tr><th scope="row">L298N motor driver</th><td>GP16 (21), GP17 (22), GP18 (24), GP19 (25)</td><td>IN1, IN2, IN3, IN4</td></tr>
+          <tr><th scope="row">Left motor</th><td>L298N OUT1, OUT2</td><td>Motor leads (red to OUT1)</td></tr>
+          <tr><th scope="row">Right motor</th><td>L298N OUT3, OUT4</td><td>Motor leads (red to OUT3)</td></tr>
+        </tbody>
+      </table>
+      <h4>Robot power connections</h4>
+      <table class="wiring-table">
+        <thead><tr><th scope="col">Source</th><th scope="col">Destination</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Battery positive</th><td>L298N +12V terminal and buck converter input</td></tr>
+          <tr><th scope="row">L298N +5V</th><td>Robot Pico VSYS (pin 39)</td></tr>
+          <tr><th scope="row">Buck 3.3 V</th><td>BNO085 VIN and P1, VL53L0X VIN, OLED VCC, both encoder blue wires</td></tr>
+          <tr><th scope="row">Common ground</th><td>Battery, driver, buck, Pico GND (pin 38), sensors and peripherals</td></tr>
+        </tbody>
+      </table>
+      <p>The documented robot wiring uses the L298N ENA, ENB, and 5V-enable jumpers. The BNO085 is mounted with +Z up and +X forward.</p>
+      <h4>Glove connections</h4>
+      <table class="wiring-table">
+        <thead><tr><th scope="col">Component</th><th scope="col">Pico GPIO (header pin)</th><th scope="col">Function</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">MPU6050</th><td>GP4 (6), GP5 (7), GP6 (9)</td><td>SDA, SCL, INT</td></tr>
+          <tr><th scope="row">Button 1</th><td>GP19 (25)</td><td>Arm / disarm</td></tr>
+          <tr><th scope="row">Button 2</th><td>GP21 (27)</td><td>Still / wander</td></tr>
+          <tr><th scope="row">Button 3</th><td>GP22 (29)</td><td>Wiggle</td></tr>
+          <tr><th scope="row">Button 4</th><td>GP26 (31)</td><td>Set home</td></tr>
+          <tr><th scope="row">Button 5</th><td>GP28 (34)</td><td>Return home</td></tr>
+          <tr><th scope="row">Button 6</th><td>GP12 (16)</td><td>Spin</td></tr>
+          <tr><th scope="row">Button 7</th><td>GP10 (14)</td><td>Circle</td></tr>
+          <tr><th scope="row">Button 8</th><td>GP9 (12)</td><td>Halt / resume glove input</td></tr>
+          <tr><th scope="row">MPU6050 power</th><td>3V3(OUT) (36), GND (38)</td><td>VCC, GND</td></tr>
+          <tr><th scope="row">Glove power</th><td>VSYS (39)</td><td>Battery positive when operating without USB</td></tr>
+          <tr><th scope="row">Button grounds</th><td>GND (28), GND (33), GND (13)</td><td>Buttons 1–3, 4–5, 6–8, respectively</td></tr>
+        </tbody>
+      </table>
+      <p>The buttons use active-low inputs with internal pull-ups and 20 ms software debounce. The MPU6050 is mounted chip side down with the Y arrow toward the fingertips.</p>
       <h3>Appendix D. Team contributions</h3>
       <p>Individual contributions are pending.</p>
     </section>
@@ -488,6 +720,8 @@
         <li>The range sensor initialization follows <a href="https://github.com/pololu/vl53l0x-arduino">Pololu’s VL53L0X library</a>, based on ST’s API.</li>
         <li>The OLED eye animation adapts Intellar’s MIT-licensed <code>oled_eye_display</code>.</li>
         <li>The quadrature decoder uses Raspberry Pi’s BSD-3-Clause PIO encoder program.</li>
+        <li>We wrote the BNO085 driver ourselves from CEVA’s SH-2 and SHTP reference manuals and the BNO08X datasheet.</li>
+        <li>Both boards are built on the Raspberry Pi Pico SDK, including its CYW43 Wi-Fi driver and the lwIP network stack.</li>
       </ul>
     </section>
   </main>
